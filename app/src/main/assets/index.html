@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>3D Brick Model Viewer</title>
+<meta name="claude:search" content="Prototype aplikasi viewer instruksi bangun brick 3D dengan menu utama, orbit dan zoom, step Next/Previous, daftar part per step, highlight part baru, pengaturan bahasa dan tema, tutorial, dan credits.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--text:#1b1f27;--muted:#6a7280;--accent:#e3000b;--line:#d5dae2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--panel:#1f242c;--text:#eef1f5;--muted:#99a1ae;--line:#323944;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171c;--panel:#1f242c;--text:#eef1f5;--muted:#99a1ae;--line:#323944;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#view{position:fixed;top:0;left:0;right:0;bottom:0}canvas{display:block;touch-action:none}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:12px;padding:11px 16px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.top button{pointer-events:auto;padding:7px 13px;border-radius:999px;font-size:13px}
+.bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.14)}
+.row{display:flex;align-items:center}.row>*+*{margin-left:10px}.mid{flex:1;text-align:center}
+#label{font-weight:700;font-size:16px}
+.prog{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}#fill{height:100%;width:0;background:var(--accent);transition:width .25s}
+.phead{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:6px;cursor:pointer;color:var(--muted)}
+#plist{max-height:22vh;overflow-y:auto;margin-bottom:10px;display:flex;flex-wrap:wrap}
+#plist.closed{display:none}
+.part{position:relative;width:64px;height:64px;border:1px solid var(--line);border-radius:12px;background:var(--bg);flex:none;margin:0 8px 8px 0}
+.part canvas{width:100%;height:100%;display:block}
+.part b{position:absolute;right:3px;bottom:2px;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 5px}
+.screen{position:fixed;top:0;left:0;right:0;bottom:0;overflow-y:auto;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;z-index:5}.screen>*{margin:6px 0}
+.screen h1{margin:0;font-size:26px}.screen p{margin:0 0 14px;color:var(--muted);font-size:14px}
+.screen button{width:300px;max-width:100%;padding:14px}
+.modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:18px;z-index:10}
+.modal.on{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:420px;width:100%;max-height:82vh;overflow-y:auto}
+.card h2{margin:0 0 12px;font-size:20px}.card ol,.card ul{padding-left:20px;margin:0 0 14px;font-size:14px;line-height:1.55}
+.card .close{width:100%;margin-top:6px}
+.set{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.set:last-of-type{border:0}
+.seg{display:flex}.seg button+button{margin-left:6px}.seg button{padding:7px 12px;font-size:13px}.seg button.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
+.credit{text-align:left;font-size:14px;line-height:1.55}.credit .logo{font-size:44px;text-align:center}.credit h2{text-align:center}.credit h3{font-size:13px;letter-spacing:.06em;margin:14px 0 6px;color:var(--muted)}.credit p{margin:0 0 10px}.credit a{color:var(--accent);font-weight:700;text-decoration:none}.credit small{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:12px}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none;max-width:86vw;text-align:center}
+#toast.on{opacity:1}
+@media (orientation:landscape) and (max-height:560px){.bar{left:12px;right:auto;margin:0;width:340px;max-width:calc(100% - 24px)}#plist{max-height:34vh}.screen{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div class="top"><button id="menuBtn" data-i="menu"></button><button id="rotBtn" style="display:none">⟳</button><button id="resetBtn" data-i="reset"></button></div>
+<div class="bar">
+  <div class="phead" id="phead"><span id="ptitle"></span><span id="ptoggle">▾</span></div>
+  <div id="plist"></div>
+  <div class="row"><button id="prev" data-i="prev"></button><div class="mid"><div id="label"></div></div><button id="next" class="primary" data-i="next"></button></div>
+  <div class="prog"><div id="fill"></div></div>
+</div>
+
+<div class="screen" id="main">
+  <div style="font-size:52px">🧱</div>
+  <h1>3D Brick Model Viewer</h1><p data-i="tag"></p>
+  <button class="primary" id="bOpen" data-i="open"></button>
+  <button id="bSet" data-i="settings"></button>
+  <button id="bTut" data-i="tutorial"></button>
+  <button id="bCred" data-i="credits"></button>
+  <input type="file" id="file" accept=".io,.ldr,.mpd" hidden>
+</div>
+
+<div class="modal" id="mSet"><div class="card">
+  <h2 data-i="settings"></h2>
+  <div class="set"><span data-i="hlColor"></span><input type="color" id="hlColor"></div>
+  <div class="set"><span data-i="hlWidth"></span><input type="range" id="hlWidth" min="0" max="10" step="1"></div>
+  <div class="set"><span data-i="lang"></span><div class="seg" id="langSeg"><button data-v="en">English</button><button data-v="id">Indonesia</button></div></div>
+  <div class="set"><span data-i="theme"></span><div class="seg" id="themeSeg"><button data-v="light" data-i="light"></button><button data-v="dark" data-i="dark"></button></div></div>
+  <button class="close primary" data-close data-i="close"></button>
+</div></div>
+
+<div class="modal" id="mTut"><div class="card">
+  <h2 data-i="tutorial"></h2><ol id="tutList"></ol>
+  <button class="close primary" data-close data-i="close"></button>
+</div></div>
+
+<div class="modal" id="mCred"><div class="card credit">
+  <div class="logo">🧱</div><h2>3D Brick Model Viewer</h2>
+  <div style="color:var(--muted);font-size:13px;text-align:center" data-i="ver"></div>
+  <div id="credBody"></div>
+  <button class="close primary" data-close data-i="close"></button>
+</div></div>
+<div id="toast"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/LDrawLoader.js"></script>
+<script>
+const I = {
+ en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',
+  ver:'Version 0.2 (prototype)',c1:'3D engine: three.js (MIT license)',c2:'Brick library: LDraw.org (CC BY 2.0)',c3:'Design files: BrickLink Studio (.io)',c4:'Developer: your name here',disc:'This is an unofficial fan-made viewer. LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app. BrickLink Studio belongs to its respective owners.',
+  toast:'Prototype: showing the demo model. The Android app will read your .io file.',
+  tut:['Tap Open file and choose a .io design from BrickLink Studio.','Drag with one finger to orbit around the model.','Pinch with two fingers (or scroll) to zoom in and out.','Tap Next to add the next step, Previous to go back.','New parts are highlighted, and listed in the Parts panel above the buttons. Tap the panel title to hide or show it.','Tap Reset view if you get lost, or Menu to go back.','Change highlight color, thickness, language and theme in Settings.']},
+ id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',
+  ver:'Versi 0.2 (prototype)',c1:'Mesin 3D: three.js (lisensi MIT)',c2:'Library brick: LDraw.org (CC BY 2.0)',c3:'File desain: BrickLink Studio (.io)',c4:'Developer: isi namamu di sini',disc:'Ini viewer buatan penggemar dan tidak resmi. LEGO® adalah merek dagang LEGO Group yang tidak mendukung aplikasi ini. BrickLink Studio milik pemiliknya masing-masing.',
+  toast:'Prototype: menampilkan model demo. Aplikasi Android akan membaca file .io kamu.',
+  tut:['Ketuk Buka file lalu pilih desain .io dari BrickLink Studio.','Geser 1 jari untuk memutar (orbit) model.','Cubit dengan 2 jari (atau scroll) untuk zoom in/out.','Ketuk Berikutnya untuk menambah step, Sebelumnya untuk mundur.','Part baru diberi highlight dan dicantumkan di panel Part di atas tombol. Ketuk judul panel untuk menyembunyikan/menampilkan.','Ketuk Reset tampilan jika tersesat, atau Menu untuk kembali.','Atur warna, tebal highlight, bahasa, dan tema di Pengaturan.']}
+};
+const $ = id => document.getElementById(id);
+let cfg = { lang: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', hlColor: '#ffb000', hlWidth: 4 };
+cfg = { theme: cfg.lang, lang: 'id', hlColor: '#ffb000', hlWidth: 4 };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('bsv') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('bsv', JSON.stringify(cfg)); } catch (e) {} };
+const T = k => I[cfg.lang][k];
+
+// ---- model demo ----
+const PH = 0.4, BH = 1.2, L = n => PH + (n - 1) * BH, defs = [];
+const add = (step, x0, x1, z0, z1, y, h, color, name) => defs.push({ step, x0, x1, z0, z1, y, h, color, name });
+add(0,0,10,0,8,0,PH,0x3a9a4a,'Plate 10×8');
+for (let n = 1; n <= 3; n++) { const s = n === 1 ? 1 : n === 2 ? 1 : 2, c = 0xc8312b;
+  add(s,1,4,1,2,L(n),BH,c,'Brick 1×3'); add(s,6,9,1,2,L(n),BH,c,'Brick 1×3');
+  add(s,1,9,6,7,L(n),BH,c,'Brick 1×8'); add(s,1,2,2,6,L(n),BH,c,'Brick 1×4');
+  if (n < 3) add(s,8,9,2,6,L(n),BH,c,'Brick 1×4');
+  else { add(2,8,9,2,3,L(n),BH,c,'Brick 1×1'); add(2,8,9,3,5,L(n),BH,0xf2c94c,'Window 1×2'); add(2,8,9,5,6,L(n),BH,c,'Brick 1×1'); } }
+add(3,1,9,1,2,L(4),BH,0xf1f1f1,'Brick 1×8'); add(3,1,9,6,7,L(4),BH,0xf1f1f1,'Brick 1×8');
+add(3,1,2,2,6,L(4),BH,0xf1f1f1,'Brick 1×4'); add(3,8,9,2,6,L(4),BH,0xf1f1f1,'Brick 1×4');
+add(4,4,6,1,2,L(1),BH*3,0x7a4a2a,'Door 1×2×3');
+add(5,0,10,0,8,L(5),BH,0x3b4252,'Roof 10×8'); add(5,1,9,1,7,L(6),BH,0x4c566a,'Roof 8×6'); add(5,2,8,2,6,L(7),BH,0x5e6a82,'Roof 6×4');
+add(6,6,8,4,6,L(8),BH*2,0xa3523a,'Chimney 2×2');
+let maxStep = 6;
+
+// ---- three.js ----
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+$('view').appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.5, 500);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.85));
+const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(12, 25, 18); scene.add(dl);
+const root = new THREE.Group(); root.position.set(-5, 0, -4); scene.add(root);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 8; controls.maxDistance = 60;
+const groups = [], stud = new THREE.CylinderGeometry(0.3, 0.3, 0.22, 14);
+
+defs.forEach(d => {
+  const g = new THREE.Group(), w = d.x1 - d.x0, dp = d.z1 - d.z0;
+  const mat = new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.45 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, d.h, dp), mat);
+  body.position.set(d.x0 + w / 2, d.y + d.h / 2, d.z0 + dp / 2); g.add(body);
+  const ed = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color: 0, transparent: true, opacity: .22 }));
+  ed.position.copy(body.position); g.add(ed);
+  for (let i = 0; i < w; i++) for (let j = 0; j < dp; j++) { const s = new THREE.Mesh(stud, mat); s.position.set(d.x0 + i + .5, d.y + d.h + .11, d.z0 + j + .5); g.add(s); }
+  const hl = new THREE.Mesh(new THREE.BoxGeometry(w, d.h, dp), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+  hl.position.copy(body.position); hl.userData = { w, h: d.h, d: dp }; g.add(hl);
+  g.userData = { step: d.step, mat, hl, drop: 0, name: d.name, color: d.color, dims: [w, d.h, dp] };
+  root.add(g); groups.push(g);
+});
+
+const home = { p: new THREE.Vector3(15, 13, 18), t: new THREE.Vector3(0, 3, 0) };
+function resetView() { camera.position.copy(home.p); controls.target.copy(home.t); controls.update(); }
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize(); resetView();
+
+let cur = 0;
+function styleHighlight() {
+  const t = cfg.hlWidth * 0.03;
+  groups.forEach(g => {
+    const on = g.userData.step === cur && t > 0, hl = g.userData.hl, u = hl.userData;
+    hl.visible = on; hl.material.color.set(cfg.hlColor);
+    const kk = u.k || 1; hl.scale.set((u.w + t * 2 * kk) / u.w, (u.h + t * 2 * kk) / u.h, (u.d + t * 2 * kk) / u.d);
+    (g.userData.mats || [g.userData.mat]).forEach(m => m.emissive.set(g.userData.step === cur ? cfg.hlColor : 0x000000).multiplyScalar(0.18));
+  });
+}
+function apply(animate) {
+  const counts = {};
+  groups.forEach(g => {
+    const wasHidden = !g.visible, show = g.userData.step <= cur;
+    g.visible = show;
+    if (show && g.userData.step === cur && animate && wasHidden) g.userData.drop = (14 + Math.random() * 4) * (g.userData.k || 1) * (g.userData.sgn || 1);
+    if (g.userData.step === cur) { const k = (g.userData.key || g.userData.dims.join(',')) + '|' + g.userData.color; counts[k] = (counts[k] || 0) + 1; }
+  });
+  $('plist').innerHTML = Object.entries(counts).map(([k, c]) => { const [n, col] = k.split('|');
+    return `<div class="part"><canvas width="128" height="128" data-d="${n}" data-c="${col}"></canvas><b>${c}×</b></div>`; }).join('');
+  drawThumbs();
+  $('label').textContent = `${T('step')} ${cur + 1} / ${maxStep + 1}`;
+  $('fill').style.width = ((cur + 1) / (maxStep + 1) * 100) + '%';
+  $('prev').disabled = cur <= 0; $('next').disabled = cur >= maxStep;
+  styleHighlight();
+}
+const next = () => { if (cur < maxStep) { cur++; apply(true); } };
+const prev = () => { if (cur > 0) { cur--; apply(false); } };
+controls.addEventListener('change', drawThumbs);
+$('next').onclick = next; $('prev').onclick = prev; $('resetBtn').onclick = resetView;
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); });
+$('phead').onclick = () => { const c = $('plist').classList.toggle('closed'); $('ptoggle').textContent = c ? '▸' : '▾'; };
+
+renderer.setAnimationLoop(() => {
+  groups.forEach(g => { const u = g.userData; if (Math.abs(u.drop) > .01) { u.drop *= .86; g.position.y = u.drop; } else { u.drop = 0; g.position.y = 0; } });
+  controls.update(); renderer.render(scene, camera);
+});
+
+// ---- UI ----
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3500); }
+const thumbCache = {}; let thumbR;
+const tcam = new THREE.PerspectiveCamera(30, 1, .1, 300);
+function drawTo(c, dir) {
+  tcam.position.copy(dir).multiplyScalar(c.rad / Math.sin(15 * Math.PI / 180)); tcam.lookAt(0, 0, 0);
+  thumbR.render(c.sc, tcam); return thumbR.domElement;
+}
+function drawThumbs() {
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  document.querySelectorAll('#plist canvas').forEach(cv => {
+    const r = thumb(cv.dataset.d, cv.dataset.c, dir), x = cv.getContext('2d');
+    x.clearRect(0, 0, 128, 128); x.drawImage(r, 0, 0);
+  });
+}
+function thumb(dimStr, col, dir) {
+  if (dimStr[0] === 'r') return thumbReal(dimStr, dir);
+  const key = dimStr + '|' + col; if (thumbCache[key]) return drawTo(thumbCache[key], dir);
+  if (!thumbR) { thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); thumbR.setPixelRatio(1); thumbR.setSize(128, 128); }
+  const [w, h, d] = dimStr.split(',').map(Number), sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1));
+  const li = new THREE.DirectionalLight(0xffffff, .8); li.position.set(3, 6, 4); sc.add(li);
+  const m = new THREE.MeshStandardMaterial({ color: +col, roughness: .45 }), box = new THREE.BoxGeometry(w, h, d), g = new THREE.Group();
+  g.add(new THREE.Mesh(box, m));
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: 0, transparent: true, opacity: .25 })));
+  for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) { const s = new THREE.Mesh(stud, m); s.position.set(-w / 2 + i + .5, h / 2 + .11, -d / 2 + j + .5); g.add(s); }
+  sc.add(g);
+  thumbCache[key] = { sc, rad: Math.sqrt(w * w + h * h + d * d) / 2 + .3 };
+  return drawTo(thumbCache[key], dir);
+}
+const CR = {
+ en: `<h3>ABOUT THIS APP</h3><p>3D Brick Model Viewer is an open-source project created to help builders, students, and teachers view BrickLink Studio designs in 3D and follow the building steps on their phones.</p>
+  <h3>DEVELOPED BY</h3><p><b>Hafiz Ari Putra</b><br>Proudly made in 🇮🇩 Indonesia with passion for robotics and gaming.</p>
+  <p>If you find this app helpful for your projects, creations, or classrooms, please consider supporting its development!</p>
+  <h3>💬 LET'S CONNECT</h3><p>Follow me on Instagram for updates and more projects:<br>👉 <a href="https://www.instagram.com/hfeez_ap" target="_blank" rel="noopener">@hfeez_ap</a></p>
+  <h3>☕ SUPPORT MY WORK</h3><p>If you love this app and want to buy me a coffee, you can donate here:<br>👉 Donate via <a href="https://saweria.co/feexxyz" target="_blank" rel="noopener">Saweria</a> / <a href="https://trakteer.id/hfeez_ap" target="_blank" rel="noopener">Trakteer</a></p>
+  <p>Thank you for using the app, and happy building! 🤖🎮</p>`,
+ id: `<h3>TENTANG APLIKASI</h3><p>3D Brick Model Viewer adalah proyek open-source yang dibuat untuk membantu para pembangun, pelajar, dan guru melihat desain BrickLink Studio dalam 3D dan mengikuti langkah pembuatannya di ponsel.</p>
+  <h3>DIKEMBANGKAN OLEH</h3><p><b>Hafiz Ari Putra</b><br>Dengan bangga dibuat di 🇮🇩 Indonesia dengan semangat untuk robotika dan game.</p>
+  <p>Jika aplikasi ini membantu proyek, karya, atau kelasmu, yuk dukung pengembangannya!</p>
+  <h3>💬 TERHUBUNG DENGAN SAYA</h3><p>Ikuti Instagram saya untuk update dan proyek lainnya:<br>👉 <a href="https://www.instagram.com/hfeez_ap" target="_blank" rel="noopener">@hfeez_ap</a></p>
+  <h3>☕ DUKUNG KARYA SAYA</h3><p>Kalau suka aplikasi ini dan mau traktir kopi, kamu bisa donasi di sini:<br>👉 Donasi via <a href="https://saweria.co/feexxyz" target="_blank" rel="noopener">Saweria</a> / <a href="https://trakteer.id/hfeez_ap" target="_blank" rel="noopener">Trakteer</a></p>
+  <p>Terima kasih sudah memakai aplikasi ini, selamat membangun! 🤖🎮</p>`
+};
+function credHTML() { return CR[cfg.lang] + `<h3>${cfg.lang === 'id' ? 'DIBANGUN DENGAN' : 'BUILT WITH'}</h3><p>${T('c1')}<br>${T('c2')}<br>${T('c3')}</p><small>${T('disc')}</small>`; }
+function applyLang() {
+  document.documentElement.lang = cfg.lang;
+  $('credBody').innerHTML = credHTML();
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = T(e.dataset.i));
+  $('ptitle').textContent = T('parts');
+  $('tutList').innerHTML = T('tut').map(s => `<li>${s}</li>`).join('');
+  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('sel', b.dataset.v === cfg.lang));
+  apply(false);
+}
+function applyTheme() {
+  document.documentElement.dataset.theme = cfg.theme;
+  document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('sel', b.dataset.v === cfg.theme));
+}
+document.querySelectorAll('#langSeg button').forEach(b => b.onclick = () => { cfg.lang = b.dataset.v; save(); applyLang(); });
+document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { cfg.theme = b.dataset.v; save(); applyTheme(); });
+$('hlColor').value = cfg.hlColor; $('hlWidth').value = cfg.hlWidth;
+$('hlColor').oninput = e => { cfg.hlColor = e.target.value; save(); styleHighlight(); };
+$('hlWidth').oninput = e => { cfg.hlWidth = +e.target.value; save(); styleHighlight(); };
+const open = id => $(id).classList.add('on');
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('on'));
+document.querySelectorAll('.modal').forEach(m => m.onclick = e => { if (e.target === m) m.classList.remove('on'); });
+$('bSet').onclick = () => open('mSet'); $('bTut').onclick = () => open('mTut'); $('bCred').onclick = () => open('mCred');
+$('bOpen').onclick = () => window.Android ? Android.openFile() : $('file').click();
+$('file').onchange = () => { cur = 0; apply(false); resetView(); $('main').style.display = 'none'; toast(T('toast')); $('file').value = ''; };
+$('menuBtn').onclick = () => { $('main').style.display = 'flex'; };
+
+// ---- real .io model (Android) ----
+const LD_BASE = 'https://appassets.androidplatform.net/ldraw/';
+const realSrc = {}, realIds = {};
+function thumbReal(key, dir) {
+  let c = thumbCache[key];
+  if (!c) {
+    const o = realSrc[key].clone(true); o.matrix.identity(); o.matrixAutoUpdate = false; o.updateMatrixWorld(true);
+    const bx = new THREE.Box3().setFromObject(o), ctr = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()).length() || 1;
+    o.matrix.makeTranslation(-ctr.x, -ctr.y, -ctr.z);
+    const g2 = new THREE.Group(); g2.add(o); g2.rotation.x = Math.PI; g2.scale.setScalar(2 / sz);
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1));
+    const li = new THREE.DirectionalLight(0xffffff, .8); li.position.set(3, 6, 4); sc.add(li); sc.add(g2);
+    c = thumbCache[key] = { sc, rad: 1.2 };
+  }
+  return drawTo(c, dir);
+}
+function buildReal(model) {
+  model.updateMatrixWorld(true);
+  groups.forEach(g => root.remove(g)); groups.length = 0;
+  Object.keys(thumbCache).forEach(k => delete thumbCache[k]);
+  const K = 20;
+  model.children.slice().forEach(c => {
+    const bx = new THREE.Box3().setFromObject(c), sz = bx.getSize(new THREE.Vector3()), ct = bx.getCenter(new THREE.Vector3());
+    let hex = 0; c.traverse(o => { if (!hex && o.isMesh && o.material && o.material.color) hex = o.material.color.getHex(); });
+    const id = (c.userData.fileName || c.name || 'p') + '|' + hex;
+    if (!realIds[id]) { realIds[id] = 'r' + Object.keys(realIds).length; realSrc[realIds[id]] = c.clone(true); }
+    const mats = [];
+    c.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { o.material = o.material.clone(); mats.push(o.material); } });
+    const g = new THREE.Group(); g.add(c);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(sz.x, sz.y, sz.z), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+    hl.position.copy(ct); hl.userData = { w: sz.x, h: sz.y, d: sz.z, k: K }; g.add(hl);
+    const u0 = c.userData, st = u0.buildingStep !== undefined ? u0.buildingStep : (u0.constructionStep !== undefined ? u0.constructionStep : 0);
+    g.userData = { step: st, mats, hl, drop: 0, key: realIds[id], color: hex, k: K, sgn: -1 };
+    root.add(g); groups.push(g);
+  });
+  root.position.set(0, 0, 0); root.rotation.x = Math.PI; root.scale.setScalar(1 / K);
+  maxStep = Math.max(0, ...groups.map(g => g.userData.step));
+  root.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(root), c0 = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() || 10;
+  controls.minDistance = r * .1; controls.maxDistance = r * 6; camera.near = r * .01; camera.far = r * 20; camera.updateProjectionMatrix();
+  home.t.copy(c0); home.p.set(c0.x + r * .8, c0.y + r * .6, c0.z + r * .9); resetView();
+  cur = 0; apply(false); $('main').style.display = 'none';
+}
+const ldr = new THREE.LDrawLoader(); ldr.separateObjects = true; ldr.smoothNormals = false; ldr.setPartsLibraryPath(LD_BASE);
+window.loadModel = async () => {
+  try {
+    const text = await (await fetch(LD_BASE + '_model.ldr?t=' + Date.now())).text();
+    await ldr.preloadMaterials(LD_BASE + 'LDConfig.ldr');
+    ldr.parse(text, buildReal, e => toast('Error: ' + ((e && e.message) || e)));
+  } catch (e) { toast('Error: ' + (e.message || e)); }
+};
+if (window.Android) { $('rotBtn').style.display = ''; $('rotBtn').onclick = () => Android.rotate(); }
+applyTheme(); applyLang();
+</script>
+</body>
+</html>
