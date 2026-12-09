@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import net.lingala.zip4j.ZipFile
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
@@ -77,6 +78,9 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url)
+                    ?: if (request.url.host == "appassets.androidplatform.net")
+                        WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                    else null
 
             override fun onPageFinished(view: WebView?, url: String?) { checkWebView(); js("setLib(${libReady()})") }
         }
@@ -118,12 +122,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
+    private fun status(msg: String, err: Boolean = false) =
+        js("status(" + JSONObject.quote(msg) + (if (err) ",'err'" else "") + ")")
     private fun toast(msg: String) = js("toast(" + JSONObject.quote(msg) + ")")
 
     private fun openIo(uri: Uri) {
         Thread {
             try {
-                toast("Loading model…")
+                status("Loading model…")
                 val tmp = File(cacheDir, "model.io")
                 contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
                 val zip = ZipFile(tmp, "soho0909".toCharArray())
@@ -133,7 +139,7 @@ class MainActivity : AppCompatActivity() {
                 File(ldrawDir, "_model.ldr").writeBytes(bytes)
                 js("loadModel()")
             } catch (e: Exception) {
-                toast("Error: ${e.message}")
+                status("Error: ${e.message}", true)
             }
         }.start()
     }

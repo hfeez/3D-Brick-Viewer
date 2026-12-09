@@ -44,7 +44,16 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
 #toast.on{opacity:1}
 @media (orientation:landscape) and (max-height:560px){.bar{left:12px;right:auto;margin:0;width:340px;max-width:calc(100% - 24px)}#plist{max-height:34vh}.screen{justify-content:flex-start}}
 .grp{flex-direction:column;align-items:center;width:100%}.grp button{margin:6px 0}
+#status{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 56px);max-width:520px;margin:0 auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 36px 10px 12px;font-size:13px;display:none;z-index:25;word-break:break-word}#status.err{border-color:var(--accent)}#stx{position:absolute;right:12px;top:8px;cursor:pointer;color:var(--muted)}
 </style>
+<script>
+function status(msg, kind) { var e = document.getElementById('status'); if (!e) return; if (!msg) { e.style.display = 'none'; return; } document.getElementById('stmsg').textContent = msg; e.className = kind || ''; e.style.display = 'block'; }
+window.addEventListener('error', function (e) {
+  if (e.target && e.target.tagName === 'SCRIPT') status('Failed to load ' + String(e.target.src).split('/').pop(), 'err');
+  else status('JS error: ' + e.message + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''), 'err');
+}, true);
+window.addEventListener('unhandledrejection', function (e) { status('Error: ' + ((e.reason && e.reason.message) || e.reason), 'err'); });
+</script>
 </head>
 <body>
 <div id="view"></div>
@@ -95,6 +104,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
   <button class="close primary" data-close data-i="close"></button>
 </div></div>
 <div id="toast"></div>
+<div id="status"><span id="stmsg"></span><span id="stx" onclick="status('')">✕</span></div>
 
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
@@ -345,12 +355,20 @@ function buildReal(model) {
   cur = 0; apply(false); $('main').style.display = 'none';
 }
 const ldr = new THREE.LDrawLoader(); ldr.separateObjects = true; ldr.smoothNormals = false; ldr.setPartsLibraryPath(LD_BASE);
+ldr.manager.onProgress = (u, i, n) => { if ($('status').style.display === 'block' && $('status').className !== 'err') status('Loading parts… ' + i + '/' + n); };
 window.loadModel = async () => {
+  let timer;
   try {
+    status('Reading model…');
     const text = await (await fetch(LD_BASE + '_model.ldr?t=' + Date.now())).text();
+    status('Loading materials…');
     await ldr.preloadMaterials(LD_BASE + 'LDConfig.ldr');
-    ldr.parse(text, buildReal, e => toast('Error: ' + ((e && e.message) || e)));
-  } catch (e) { toast('Error: ' + (e.message || e)); }
+    status('Loading parts…');
+    timer = setTimeout(() => status('Still loading… large models can take a minute on tablets.'), 45000);
+    const done = g => { clearTimeout(timer); try { buildReal(g); status(''); } catch (e) { status('Build error: ' + String(e.stack || e.message || e).slice(0, 400), 'err'); } };
+    const fail = e => { clearTimeout(timer); status('Parse error: ' + ((e && e.message) || e), 'err'); };
+    if (ldr.parse.length >= 4) ldr.parse(text, LD_BASE, done, fail); else ldr.parse(text, done, fail);
+  } catch (e) { clearTimeout(timer); status('Error: ' + (e.message || e), 'err'); }
 };
 if (window.Android) { $('rotBtn').style.display = ''; $('rotBtn').onclick = () => Android.rotate(); }
 window.libMsg = m => { $('libMsg').textContent = m; };
