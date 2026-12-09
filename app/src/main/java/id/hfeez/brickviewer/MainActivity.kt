@@ -20,6 +20,8 @@ import androidx.webkit.WebViewAssetLoader
 import net.lingala.zip4j.ZipFile
 import org.json.JSONObject
 import java.io.File
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.net.URL
 import java.util.zip.ZipInputStream
 
@@ -31,9 +33,24 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) openIo(uri)
     }
 
+    private val pickZip = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importLib(uri)
+    }
+
+    @Volatile private var busy = false
+
     inner class Bridge {
         @JavascriptInterface
-        fun openFile() { runOnUiThread { pick.launch(arrayOf("*/*")) } }
+        fun openFile() {
+            if (!libReady()) { toast("Parts library not installed"); return }
+            runOnUiThread { pick.launch(arrayOf("*/*")) }
+        }
+
+        @JavascriptInterface
+        fun downloadLib() { downloadLibrary() }
+
+        @JavascriptInterface
+        fun importLib() { runOnUiThread { pickZip.launch(arrayOf("*/*")) } }
 
         @JavascriptInterface
         fun rotate() {
@@ -61,7 +78,7 @@ class MainActivity : AppCompatActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url)
 
-            override fun onPageFinished(view: WebView?, url: String?) { checkWebView() }
+            override fun onPageFinished(view: WebView?, url: String?) { checkWebView(); js("setLib(${libReady()})") }
         }
         web.addJavascriptInterface(Bridge(), "Android")
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
@@ -106,7 +123,6 @@ class MainActivity : AppCompatActivity() {
     private fun openIo(uri: Uri) {
         Thread {
             try {
-                ensureLibrary()
                 toast("Loading model…")
                 val tmp = File(cacheDir, "model.io")
                 contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
@@ -122,17 +138,65 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    // Download LDraw parts library once (needs internet on first use)
-    private fun ensureLibrary() {
-        if (File(ldrawDir, "LDConfig.ldr").exists()) return
-        toast("Downloading LDraw parts library (first time only)…")
-        val zipFile = File(cacheDir, "complete.zip")
-        URL("https://library.ldraw.org/library/updates/complete.zip").openStream().use { i ->
-            zipFile.outputStream().use { o -> i.copyTo(o) }
+    private fun libReady() = File(ldrawDir, "LDConfig.ldr").exists() && File(ldrawDir, "parts").isDirectory
+    private fun libMsg(m: String) = js("libMsg(" + JSONObject.quote(m) + ")")
+
+    private fun downloadLibrary() {
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                libMsg("Downloading…")
+                val conn = URL("https://library.ldraw.org/library/updates/complete.zip").openConnection()
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                extractLibrary(conn.getInputStream(), conn.contentLengthLong, "Downloading")
+                finishLibrary()
+            } catch (e: Exception) {
+                libMsg("Error: ${e.message}")
+            } finally { busy = false }
+        }.start()
+    }
+
+    private fun importLib(uri: Uri) {
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                libMsg("Importing…")
+                extractLibrary(contentResolver.openInputStream(uri)!!, 0L, "Importing")
+                finishLibrary()
+            } catch (e: Exception) {
+                libMsg("Error: ${e.message}")
+            } finally { busy = false }
+        }.start()
+    }
+
+    private fun finishLibrary() {
+        if (!libReady()) throw Exception("Not a valid LDraw complete.zip (parts / LDConfig.ldr missing)")
+        libMsg("")
+        toast("Library ready")
+        js("setLib(true)")
+    }
+
+    // Extract only parts/, p/ and LDConfig.ldr from complete.zip (streams, no temp file)
+    private fun extractLibrary(input: InputStream, total: Long, label: String) {
+        var read = 0L
+        var lastPct = -1
+        var files = 0
+        val counting = object : FilterInputStream(input) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val n = super.read(b, off, len)
+                if (n > 0 && total > 0) {
+                    read += n
+                    val p = (read * 100 / total).toInt()
+                    if (p != lastPct) { lastPct = p; libMsg("$label… $p%") }
+                }
+                return n
+            }
         }
-        toast("Extracting parts library…")
         val root = ldrawDir.canonicalPath
-        ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+        ZipInputStream(counting.buffered()).use { zis ->
             var e = zis.nextEntry
             while (e != null) {
                 val n = e.name.removePrefix("ldraw/")
@@ -141,12 +205,13 @@ class MainActivity : AppCompatActivity() {
                     if (out.canonicalPath.startsWith(root)) {
                         out.parentFile?.mkdirs()
                         out.outputStream().use { zis.copyTo(it) }
+                        files++
+                        if (total == 0L && files % 500 == 0) libMsg("$label… $files files")
                     }
                 }
                 e = zis.nextEntry
             }
         }
-        zipFile.delete()
     }
 
     @Deprecated("Deprecated in Java")

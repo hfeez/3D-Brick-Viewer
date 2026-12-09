@@ -43,6 +43,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none;max-width:86vw;text-align:center}
 #toast.on{opacity:1}
 @media (orientation:landscape) and (max-height:560px){.bar{left:12px;right:auto;margin:0;width:340px;max-width:calc(100% - 24px)}#plist{max-height:34vh}.screen{justify-content:flex-start}}
+.grp{flex-direction:column;align-items:center;width:100%}.grp button{margin:6px 0}
 </style>
 </head>
 <body>
@@ -58,10 +59,18 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
 <div class="screen" id="main">
   <div style="font-size:52px">🧱</div>
   <h1>3D Brick Model Viewer</h1><p data-i="tag"></p>
-  <button class="primary" id="bOpen" data-i="open"></button>
-  <button id="bSet" data-i="settings"></button>
-  <button id="bTut" data-i="tutorial"></button>
-  <button id="bCred" data-i="credits"></button>
+  <div class="grp" id="libBox" style="display:none">
+    <p id="libNeed" data-i="libNeed" style="text-align:center;max-width:320px"></p>
+    <button class="primary" id="bDl" data-i="dl"></button>
+    <button id="bImp" data-i="imp"></button>
+    <p id="libMsg" style="min-height:18px;text-align:center"></p>
+  </div>
+  <div class="grp" id="mainBtns" style="display:none">
+    <button class="primary" id="bOpen" data-i="open"></button>
+    <button id="bSet" data-i="settings"></button>
+    <button id="bTut" data-i="tutorial"></button>
+    <button id="bCred" data-i="credits"></button>
+  </div>
   <input type="file" id="file" accept=".io,.ldr,.mpd" hidden>
 </div>
 
@@ -90,13 +99,16 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="vendor/LDrawLoader.js"></script>
+<script src="vendor/LineSegmentsGeometry.js"></script>
+<script src="vendor/LineMaterial.js"></script>
+<script src="vendor/LineSegments2.js"></script>
 <script>
 const I = {
- en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',
+ en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',libNeed:'The parts library (LDraw complete.zip) is required first. Download it, or import a copy from your device.',dl:'Download library',imp:'Import complete.zip',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',
   ver:'Version 0.2 (prototype)',c1:'3D engine: three.js (MIT license)',c2:'Brick library: LDraw.org (CC BY 2.0)',c3:'Design files: BrickLink Studio (.io)',c4:'Developer: your name here',disc:'This is an unofficial fan-made viewer. LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app. BrickLink Studio belongs to its respective owners.',
   toast:'Prototype: showing the demo model. The Android app will read your .io file.',
   tut:['Tap Open file and choose a .io design from BrickLink Studio.','Drag with one finger to orbit around the model.','Pinch with two fingers (or scroll) to zoom in and out.','Tap Next to add the next step, Previous to go back.','New parts are highlighted, and listed in the Parts panel above the buttons. Tap the panel title to hide or show it.','Tap Reset view if you get lost, or Menu to go back.','Change highlight color, thickness, language and theme in Settings.']},
- id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',
+ id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',libNeed:'Library part (LDraw complete.zip) diperlukan dulu. Unduh, atau impor salinan dari perangkatmu.',dl:'Unduh library',imp:'Impor complete.zip',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',
   ver:'Versi 0.2 (prototype)',c1:'Mesin 3D: three.js (lisensi MIT)',c2:'Library brick: LDraw.org (CC BY 2.0)',c3:'File desain: BrickLink Studio (.io)',c4:'Developer: isi namamu di sini',disc:'Ini viewer buatan penggemar dan tidak resmi. LEGO® adalah merek dagang LEGO Group yang tidak mendukung aplikasi ini. BrickLink Studio milik pemiliknya masing-masing.',
   toast:'Prototype: menampilkan model demo. Aplikasi Android akan membaca file .io kamu.',
   tut:['Ketuk Buka file lalu pilih desain .io dari BrickLink Studio.','Geser 1 jari untuk memutar (orbit) model.','Cubit dengan 2 jari (atau scroll) untuk zoom in/out.','Ketuk Berikutnya untuk menambah step, Sebelumnya untuk mundur.','Part baru diberi highlight dan dicantumkan di panel Part di atas tombol. Ketuk judul panel untuk menyembunyikan/menampilkan.','Ketuk Reset tampilan jika tersesat, atau Menu untuk kembali.','Atur warna, tebal highlight, bahasa, dan tema di Pengaturan.']}
@@ -150,19 +162,36 @@ defs.forEach(d => {
   root.add(g); groups.push(g);
 });
 
+addEventListener('resize', () => styleHighlight());
 const home = { p: new THREE.Vector3(15, 13, 18), t: new THREE.Vector3(0, 3, 0) };
 function resetView() { camera.position.copy(home.p); controls.target.copy(home.t); controls.update(); }
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize(); resetView();
 
 let cur = 0;
+function buildHL(g) {
+  const pos = [], v = new THREE.Vector3(), m = new THREE.Matrix4(), inv = new THREE.Matrix4();
+  g.updateWorldMatrix(true, true); inv.copy(g.matrixWorld).invert();
+  g.traverse(o => {
+    if (!o.isLineSegments || o.isConditionalLine || !o.geometry || o.geometry.attributes.control0) return;
+    const a = o.geometry.attributes.position, idx = o.geometry.index; m.multiplyMatrices(inv, o.matrixWorld);
+    const n = idx ? idx.count : a.count;
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(a, idx ? idx.getX(i) : i).applyMatrix4(m); pos.push(v.x, v.y, v.z); }
+  });
+  if (pos.length < 6) return null;
+  const geo = new THREE.LineSegmentsGeometry(); geo.setPositions(pos);
+  const mat = new THREE.LineMaterial({ color: 0xffffff, linewidth: 3 });
+  mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2;
+  const l = new THREE.LineSegments2(geo, mat); l.renderOrder = 2; l.frustumCulled = false; return l;
+}
 function styleHighlight() {
-  const t = cfg.hlWidth * 0.03;
   groups.forEach(g => {
-    const on = g.userData.step === cur && t > 0, hl = g.userData.hl, u = hl.userData;
-    hl.visible = on; hl.material.color.set(cfg.hlColor);
-    const kk = u.k || 1; hl.scale.set((u.w + t * 2 * kk) / u.w, (u.h + t * 2 * kk) / u.h, (u.d + t * 2 * kk) / u.d);
-    (g.userData.mats || [g.userData.mat]).forEach(m => m.emissive.set(g.userData.step === cur ? cfg.hlColor : 0x000000).multiplyScalar(0.18));
+    const u = g.userData, on = u.step === cur && cfg.hlWidth > 0;
+    if (u.hl) u.hl.visible = false;
+    if (on && u.hlLine === undefined) { u.hlLine = buildHL(g); if (u.hlLine) g.add(u.hlLine); }
+    const l = u.hlLine; if (!l) return;
+    l.visible = on;
+    if (on) { l.material.color.set(cfg.hlColor); l.material.linewidth = 1 + cfg.hlWidth * 0.5; l.material.resolution.set(innerWidth, innerHeight); }
   });
 }
 function apply(animate) {
@@ -280,27 +309,35 @@ function thumbReal(key, dir) {
   }
   return drawTo(c, dir);
 }
+function stepOf(o) {
+  while (o) { const u = o.userData || {}; if (u.buildingStep !== undefined) return u.buildingStep; if (u.constructionStep !== undefined) return u.constructionStep; o = o.parent; }
+  return 0;
+}
 function buildReal(model) {
   model.updateMatrixWorld(true);
   groups.forEach(g => root.remove(g)); groups.length = 0;
   Object.keys(thumbCache).forEach(k => delete thumbCache[k]);
-  const K = 20;
-  model.children.slice().forEach(c => {
-    const bx = new THREE.Box3().setFromObject(c), sz = bx.getSize(new THREE.Vector3()), ct = bx.getCenter(new THREE.Vector3());
+  const K = 20, items = [];
+  // Ambil part "daun" (termasuk part di dalam submodel) supaya step pembuatan submodel ikut tampil berurutan
+  (function walk(o) {
+    const kids = o.children.filter(k => k.isGroup), direct = o.children.filter(k => !k.isGroup && (k.isMesh || k.isLineSegments));
+    const isPart = /\.dat$/i.test((o.userData && o.userData.fileName) || '');
+    if (isPart || !kids.length) { if (o !== model || direct.length) items.push({ c: o, st: stepOf(o), wm: o.matrixWorld.clone() }); return; }
+    if (direct.length) { const ex = new THREE.Group(); direct.forEach(d => ex.add(d)); items.push({ c: ex, st: stepOf(o), wm: o.matrixWorld.clone() }); }
+    kids.forEach(walk);
+  })(model);
+  items.forEach(it => {
+    const c = it.c, g = new THREE.Group();
+    c.matrix.copy(it.wm); c.matrixAutoUpdate = false; g.add(c);
     let hex = 0; c.traverse(o => { if (!hex && o.isMesh && o.material && o.material.color) hex = o.material.color.getHex(); });
     const id = (c.userData.fileName || c.name || 'p') + '|' + hex;
     if (!realIds[id]) { realIds[id] = 'r' + Object.keys(realIds).length; realSrc[realIds[id]] = c.clone(true); }
-    const mats = [];
-    c.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { o.material = o.material.clone(); mats.push(o.material); } });
-    const g = new THREE.Group(); g.add(c);
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(sz.x, sz.y, sz.z), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
-    hl.position.copy(ct); hl.userData = { w: sz.x, h: sz.y, d: sz.z, k: K }; g.add(hl);
-    const u0 = c.userData, st = u0.buildingStep !== undefined ? u0.buildingStep : (u0.constructionStep !== undefined ? u0.constructionStep : 0);
-    g.userData = { step: st, mats, hl, drop: 0, key: realIds[id], color: hex, k: K, sgn: -1 };
+    g.userData = { step: it.st, drop: 0, key: realIds[id], color: hex, k: K, sgn: -1 };
     root.add(g); groups.push(g);
   });
   root.position.set(0, 0, 0); root.rotation.x = Math.PI; root.scale.setScalar(1 / K);
-  maxStep = Math.max(0, ...groups.map(g => g.userData.step));
+  const uniq = Array.from(new Set(groups.map(g => g.userData.step))).sort((a, b) => a - b);
+  groups.forEach(g => { g.userData.step = uniq.indexOf(g.userData.step); }); maxStep = Math.max(0, uniq.length - 1);
   root.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(root), c0 = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() || 10;
   controls.minDistance = r * .1; controls.maxDistance = r * 6; camera.near = r * .01; camera.far = r * 20; camera.updateProjectionMatrix();
@@ -316,6 +353,11 @@ window.loadModel = async () => {
   } catch (e) { toast('Error: ' + (e.message || e)); }
 };
 if (window.Android) { $('rotBtn').style.display = ''; $('rotBtn').onclick = () => Android.rotate(); }
+window.libMsg = m => { $('libMsg').textContent = m; };
+window.setLib = ready => { $('libBox').style.display = ready ? 'none' : 'flex'; $('mainBtns').style.display = ready ? 'flex' : 'none'; };
+$('bDl').onclick = () => { $('libMsg').textContent = ''; Android.downloadLib(); };
+$('bImp').onclick = () => Android.importLib();
+if (!window.Android) setLib(true);
 applyTheme(); applyLang();
 </script>
 </body>
