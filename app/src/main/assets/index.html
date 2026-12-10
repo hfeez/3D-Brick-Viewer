@@ -16,8 +16,8 @@ button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button:disabled{opacity:.4;cursor:default}
 .top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
-.top button{pointer-events:auto;padding:7px 13px;border-radius:999px;font-size:13px}
-.bar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.14)}
+.top button{pointer-events:auto;padding:7px 10px;border-radius:999px;font-size:13px}
+#dock{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.14)}
 .row{display:flex;align-items:center}.row>*+*{margin-left:10px}.mid{flex:1;text-align:center}
 #label{font-weight:700;font-size:16px}
 .prog{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}#fill{height:100%;width:0;background:var(--accent);transition:width .25s}
@@ -42,10 +42,23 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
 .credit{text-align:left;font-size:14px;line-height:1.55}.credit .logo{font-size:44px;text-align:center}.credit h2{text-align:center}.credit h3{font-size:13px;letter-spacing:.06em;margin:14px 0 6px;color:var(--muted)}.credit p{margin:0 0 10px}.credit a{color:var(--accent);font-weight:700;text-decoration:none}.credit small{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:12px}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none;max-width:86vw;text-align:center}
 #toast.on{opacity:1}
-@media (orientation:landscape) and (max-height:560px){.bar{left:12px;right:auto;margin:0;width:340px;max-width:calc(100% - 24px)}#plist{max-height:34vh}.screen{justify-content:flex-start}}
+#hlTog{position:absolute;right:0;bottom:calc(100% + 8px);padding:6px 12px;font-size:12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.gbtn{width:100%;margin:5px 0}
+@media (orientation:landscape){
+  #dock{display:contents}
+  #partsPanel{position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 56px);bottom:calc(env(safe-area-inset-bottom,0px) + 120px);width:264px;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;box-shadow:0 6px 24px rgba(0,0,0,.14)}
+  body.pclosed #partsPanel{bottom:auto}
+  #partsPanel #plist{flex:1;max-height:none;margin:0;overflow-y:auto;align-content:flex-start}
+  #partsPanel #plist.closed{display:none}
+  #partsPanel .part{width:54px;height:54px;margin:0 6px 6px 0}
+  #partsPanel .part b{font-size:11px;padding:0 4px}
+  #bar{position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.14)}
+  #hlTog{position:fixed;right:calc(env(safe-area-inset-right,0px) + 12px);top:50%;bottom:auto;transform:translateY(-50%)}
+  .screen{justify-content:flex-start}
+}
 .grp{flex-direction:column;align-items:center;width:100%}.grp button{margin:6px 0}
 #status{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 56px);max-width:520px;margin:0 auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 36px 10px 12px;font-size:13px;display:none;z-index:25;word-break:break-word}#status.err{border-color:var(--accent)}#stx{position:absolute;right:12px;top:8px;cursor:pointer;color:var(--muted)}
-body.hideui .bar{display:none}#panBtn.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+body.hideui #dock{display:none}#panBtn.sel{background:var(--accent);border-color:var(--accent);color:#fff}
 .part{cursor:pointer}#bigc{width:260px;height:260px;max-width:100%;display:block;margin:0 auto}
 .overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:6;overflow-y:auto;display:none;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 24px;box-sizing:border-box}
 #tGrid{display:flex;flex-wrap:wrap}
@@ -73,12 +86,17 @@ window.addEventListener('unhandledrejection', function (e) { status('Error: ' + 
 </head>
 <body>
 <div id="view"></div>
-<div class="top"><button id="menuBtn" data-i="menu"></button><button id="rotBtn" style="display:none">⟳</button><button id="panBtn">✥</button><button id="uiBtn">👁</button><button id="resetBtn" data-i="reset"></button></div>
-<div class="bar" id="bar">
-  <div class="phead" id="phead"><span id="ptitle"></span><span><button id="hlTog" class="chip3"></button><span id="ptoggle" style="margin-left:8px">▾</span></span></div>
-  <div id="plist"></div>
+<div class="top"><button id="menuBtn" data-i="menu"></button><button id="gearBtn">⚙</button><button id="rotBtn" style="display:none">⟳</button><button id="panBtn">✥</button><button id="uiBtn">👁</button><button id="resetBtn" data-i="reset"></button></div>
+<div id="dock">
+  <button id="hlTog" class="chip3"></button>
+  <div id="partsPanel">
+    <div class="phead" id="phead"><span id="ptitle"></span><span id="ptoggle">▾</span></div>
+    <div id="plist"></div>
+  </div>
+  <div class="bar" id="bar">
   <div class="row"><button id="prev" data-i="prev"></button><div class="mid"><div id="label"></div></div><button id="next" class="primary" data-i="next"></button></div>
   <input type="range" id="stepSl" min="0" max="0" value="0" step="1" style="width:100%;margin:10px 0 0;accent-color:var(--accent)">
+  </div>
 </div>
 
 <div class="screen" id="main">
@@ -282,9 +300,9 @@ function syncHL() {
   $('hlTog').textContent = T('hl') + ': ' + (on ? 'ON' : 'OFF'); $('hlTog').classList.toggle('sel', on); styleHighlight();
 }
 function updateView() {
-  const w = innerWidth, h = innerHeight, bar = $('bar'), hid = document.body.classList.contains('hideui'), land = w > h && h < 560;
+  const w = innerWidth, h = innerHeight, hid = document.body.classList.contains('hideui'), land = w > h;
   let dx = 0, dy = 0;
-  if (!hid) { if (land) dx = bar.offsetWidth / 2; else dy = bar.offsetHeight / 2; }
+  if (!hid) { if (land) { dx = ($('partsPanel').offsetWidth + 12) / 2; dy = $('bar').offsetHeight / 2; } else dy = $('dock').offsetHeight / 2; }
   if (dx || dy) camera.setViewOffset(w, h, -dx, dy, w, h); else camera.clearViewOffset();
 }
 function focusCtx(seq) {
@@ -318,7 +336,7 @@ const prev = () => { if (cur > 0) { cur--; apply(false); } };
 controls.addEventListener('change', drawThumbs);
 $('next').onclick = next; $('prev').onclick = prev; $('resetBtn').onclick = resetView;
 addEventListener('keydown', e => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); });
-$('phead').onclick = () => { const c = $('plist').classList.toggle('closed'); $('ptoggle').textContent = c ? '▸' : '▾'; updateView(); };
+$('phead').onclick = () => { const c = $('plist').classList.toggle('closed'); document.body.classList.toggle('pclosed', c); $('ptoggle').textContent = c ? '▸' : '▾'; updateView(); };
 
 renderer.setAnimationLoop(() => {
   groups.forEach(g => { const u = g.userData; if (Math.abs(u.drop) > .01) { u.drop *= .86; g.position.y = u.drop; } else { u.drop = 0; g.position.y = 0; } });
@@ -700,6 +718,7 @@ async function openSummary() {
   });
 }
 $('sClose').onclick = () => { $('summary').style.display = 'none'; };
+$('gearBtn').onclick = () => open('mSet');
 let panMode = false;
 $('panBtn').onclick = () => { panMode = !panMode; controls.touches.ONE = panMode ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = panMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; $('panBtn').classList.toggle('sel', panMode); };
 $('uiBtn').onclick = () => { document.body.classList.toggle('hideui'); updateView(); };
