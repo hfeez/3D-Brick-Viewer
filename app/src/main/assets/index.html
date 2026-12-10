@@ -45,6 +45,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
 @media (orientation:landscape) and (max-height:560px){.bar{left:12px;right:auto;margin:0;width:340px;max-width:calc(100% - 24px)}#plist{max-height:34vh}.screen{justify-content:flex-start}}
 .grp{flex-direction:column;align-items:center;width:100%}.grp button{margin:6px 0}
 #status{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 56px);max-width:520px;margin:0 auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 36px 10px 12px;font-size:13px;display:none;z-index:25;word-break:break-word}#status.err{border-color:var(--accent)}#stx{position:absolute;right:12px;top:8px;cursor:pointer;color:var(--muted)}
+body.hideui .bar{display:none}#panBtn.sel{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 <script>
 function status(msg, kind) { var e = document.getElementById('status'); if (!e) return; if (!msg) { e.style.display = 'none'; return; } document.getElementById('stmsg').textContent = msg; e.className = kind || ''; e.style.display = 'block'; }
@@ -57,8 +58,8 @@ window.addEventListener('unhandledrejection', function (e) { status('Error: ' + 
 </head>
 <body>
 <div id="view"></div>
-<div class="top"><button id="menuBtn" data-i="menu"></button><button id="rotBtn" style="display:none">⟳</button><button id="resetBtn" data-i="reset"></button></div>
-<div class="bar">
+<div class="top"><button id="menuBtn" data-i="menu"></button><button id="rotBtn" style="display:none">⟳</button><button id="panBtn">✥</button><button id="uiBtn">👁</button><button id="resetBtn" data-i="reset"></button></div>
+<div class="bar" id="bar">
   <div class="phead" id="phead"><span id="ptitle"></span><span id="ptoggle">▾</span></div>
   <div id="plist"></div>
   <div class="row"><button id="prev" data-i="prev"></button><div class="mid"><div id="label"></div></div><button id="next" class="primary" data-i="next"></button></div>
@@ -112,14 +113,14 @@ window.addEventListener('unhandledrejection', function (e) { status('Error: ' + 
 <script src="vendor/LDrawLoader.js"></script>
 <script>
 const I = {
- en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',libNeed:'The parts library (LDraw complete.zip) is required first. Download it, or import a copy from your device.',dl:'Download library',imp:'Import complete.zip',lib:'Parts library',impBtn:'Import zip',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',
+ en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',libNeed:'The parts library (LDraw complete.zip) is required first. Download it, or import a copy from your device.',dl:'Download library',imp:'Import complete.zip',lib:'Parts library',impBtn:'Import zip',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',sub:'Sub-model',
   ver:'Version 0.2 (prototype)',c1:'3D engine: three.js (MIT license)',c2:'Brick library: LDraw.org (CC BY 2.0)',c3:'Design files: BrickLink Studio (.io)',c4:'Developer: your name here',disc:'This is an unofficial fan-made viewer. LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app. BrickLink Studio belongs to its respective owners.',
   toast:'Prototype: showing the demo model. The Android app will read your .io file.',
-  tut:['Tap Open file and choose a .io design from BrickLink Studio.','Drag with one finger to orbit around the model.','Pinch with two fingers (or scroll) to zoom in and out.','Tap Next to add the next step, Previous to go back.','New parts are highlighted, and listed in the Parts panel above the buttons. Tap the panel title to hide or show it.','Tap Reset view if you get lost, or Menu to go back.','Change highlight color, thickness, language and theme in Settings.']},
- id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',libNeed:'Library part (LDraw complete.zip) diperlukan dulu. Unduh, atau impor salinan dari perangkatmu.',dl:'Unduh library',imp:'Impor complete.zip',lib:'Library part',impBtn:'Impor zip',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',
+  tut:['Tap Open file and choose a .io design from BrickLink Studio.','Drag with one finger to orbit around the model.','Pinch with two fingers (or scroll) to zoom in and out.','Tap Next to add the next step, Previous to go back.','New parts are highlighted, and listed in the Parts panel above the buttons. Tap the panel title to hide or show it.','Tap Reset view if you get lost, or Menu to go back.','Drag with two fingers to move (pan) the model up, down or sideways. Or tap ✥ and move it with one finger.','Tap 👁 to hide the panel and see the whole model. The model is centered in the free area above the panel.','When a sub-model is being built, only that sub-model is shown. The full model returns when it is attached.','Change highlight color, thickness, language and theme in Settings.']},
+ id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',libNeed:'Library part (LDraw complete.zip) diperlukan dulu. Unduh, atau impor salinan dari perangkatmu.',dl:'Unduh library',imp:'Impor complete.zip',lib:'Library part',impBtn:'Impor zip',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',sub:'Submodel',
   ver:'Versi 0.2 (prototype)',c1:'Mesin 3D: three.js (lisensi MIT)',c2:'Library brick: LDraw.org (CC BY 2.0)',c3:'File desain: BrickLink Studio (.io)',c4:'Developer: isi namamu di sini',disc:'Ini viewer buatan penggemar dan tidak resmi. LEGO® adalah merek dagang LEGO Group yang tidak mendukung aplikasi ini. BrickLink Studio milik pemiliknya masing-masing.',
   toast:'Prototype: menampilkan model demo. Aplikasi Android akan membaca file .io kamu.',
-  tut:['Ketuk Buka file lalu pilih desain .io dari BrickLink Studio.','Geser 1 jari untuk memutar (orbit) model.','Cubit dengan 2 jari (atau scroll) untuk zoom in/out.','Ketuk Berikutnya untuk menambah step, Sebelumnya untuk mundur.','Part baru diberi highlight dan dicantumkan di panel Part di atas tombol. Ketuk judul panel untuk menyembunyikan/menampilkan.','Ketuk Reset tampilan jika tersesat, atau Menu untuk kembali.','Atur warna, tebal highlight, bahasa, dan tema di Pengaturan.']}
+  tut:['Ketuk Buka file lalu pilih desain .io dari BrickLink Studio.','Geser 1 jari untuk memutar (orbit) model.','Cubit dengan 2 jari (atau scroll) untuk zoom in/out.','Ketuk Berikutnya untuk menambah step, Sebelumnya untuk mundur.','Part baru diberi highlight dan dicantumkan di panel Part di atas tombol. Ketuk judul panel untuk menyembunyikan/menampilkan.','Ketuk Reset tampilan jika tersesat, atau Menu untuk kembali.','Geser dengan 2 jari untuk memindahkan (pan) model ke atas, bawah, atau samping. Atau ketuk ✥ lalu geser dengan 1 jari.','Ketuk 👁 untuk menyembunyikan panel dan melihat seluruh model. Model otomatis diposisikan di area kosong di atas panel.','Saat submodel dibuat, hanya submodel itu yang tampil. Model utama muncul lagi saat submodel dipasang.','Atur warna, tebal highlight, bahasa, dan tema di Pengaturan.']}
 };
 const $ = id => document.getElementById(id);
 let cfg = { lang: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', hlColor: '#ffb000', hlWidth: 4 };
@@ -142,7 +143,7 @@ add(3,1,2,2,6,L(4),BH,0xf1f1f1,'Brick 1×4'); add(3,8,9,2,6,L(4),BH,0xf1f1f1,'Br
 add(4,4,6,1,2,L(1),BH*3,0x7a4a2a,'Door 1×2×3');
 add(5,0,10,0,8,L(5),BH,0x3b4252,'Roof 10×8'); add(5,1,9,1,7,L(6),BH,0x4c566a,'Roof 8×6'); add(5,2,8,2,6,L(7),BH,0x5e6a82,'Roof 6×4');
 add(6,6,8,4,6,L(8),BH*2,0xa3523a,'Chimney 2×2');
-let maxStep = 6;
+let maxStep = 6, SEQ = null, lastCtx = -99, goal = null, ROOTID = -1;
 
 // ---- three.js ----
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -218,7 +219,7 @@ function buildHL(g) {
 }
 function styleHighlight() {
   groups.forEach(g => {
-    const u = g.userData, on = u.step === cur && cfg.hlWidth > 0;
+    const u = g.userData, on = u.isNew && cfg.hlWidth > 0;
     if (u.hl) u.hl.visible = false;
     if (on && u.hlLine === undefined) { u.hlLine = buildHL(g); if (u.hlLine) g.add(u.hlLine); }
     const l = u.hlLine; if (!l) return;
@@ -226,31 +227,49 @@ function styleHighlight() {
     if (on) { const U = l.material.uniforms; U.color.value.set(cfg.hlColor); U.width.value = 1 + cfg.hlWidth * 0.5; U.resolution.value.set(innerWidth, innerHeight); }
   });
 }
+function updateView() {
+  const w = innerWidth, h = innerHeight, bar = $('bar'), hid = document.body.classList.contains('hideui'), land = w > h && h < 560;
+  let dx = 0, dy = 0;
+  if (!hid) { if (land) dx = bar.offsetWidth / 2; else dy = bar.offsetHeight / 2; }
+  if (dx || dy) camera.setViewOffset(w, h, -dx, dy, w, h); else camera.clearViewOffset();
+}
+function focusCtx(seq) {
+  if (seq.ctx === ROOTID) { goal = { c: home.t.clone(), d: home.p.distanceTo(home.t), n: 50 }; return; }
+  const b = new THREE.Box3(); groups.forEach((g, i) => { if (seq.vis[i]) b.expandByObject(g); });
+  if (b.isEmpty()) return;
+  const r = b.getSize(new THREE.Vector3()).length() || 1;
+  goal = { c: b.getCenter(new THREE.Vector3()), d: Math.min(Math.max(r * 1.6, controls.minDistance), controls.maxDistance), n: 50 };
+}
 function apply(animate) {
-  const counts = {};
-  groups.forEach(g => {
-    const wasHidden = !g.visible, show = g.userData.step <= cur;
-    g.visible = show;
-    if (show && g.userData.step === cur && animate && wasHidden) g.userData.drop = (14 + Math.random() * 4) * (g.userData.k || 1) * (g.userData.sgn || 1);
-    if (g.userData.step === cur) { const k = (g.userData.key || g.userData.dims.join(',')) + '|' + g.userData.color; counts[k] = (counts[k] || 0) + 1; }
+  const counts = {}, seq = SEQ && SEQ[cur];
+  groups.forEach((g, i) => {
+    const u = g.userData, wasHidden = !g.visible;
+    const show = seq ? seq.vis[i] === 1 : u.step <= cur, isNew = seq ? seq.hl[i] === 1 : u.step === cur;
+    g.visible = show; u.isNew = isNew;
+    if (show && isNew && animate && wasHidden) u.drop = (14 + Math.random() * 4) * (u.k || 1) * (u.sgn || 1);
+    if (!seq && isNew) { const k = u.dims.join(',') + '|' + u.color; counts[k] = (counts[k] || 0) + 1; }
   });
-  $('plist').innerHTML = Object.entries(counts).map(([k, c]) => { const [n, col] = k.split('|');
+  const list = seq ? seq.list : Object.entries(counts);
+  $('plist').innerHTML = list.map(([k, c]) => { const [n, col] = k.split('|');
     return `<div class="part"><canvas width="128" height="128" data-d="${n}" data-c="${col}"></canvas><b>${c}×</b></div>`; }).join('');
   drawThumbs();
-  $('label').textContent = `${T('step')} ${cur + 1} / ${maxStep + 1}`;
+  $('label').textContent = `${T('step')} ${cur + 1} / ${maxStep + 1}` + (seq && seq.ctx !== ROOTID ? ' · ' + T('sub') : '');
   $('fill').style.width = ((cur + 1) / (maxStep + 1) * 100) + '%';
   $('prev').disabled = cur <= 0; $('next').disabled = cur >= maxStep;
-  styleHighlight();
+  styleHighlight(); updateView();
+  if (seq && seq.ctx !== lastCtx) { lastCtx = seq.ctx; focusCtx(seq); }
 }
 const next = () => { if (cur < maxStep) { cur++; apply(true); } };
 const prev = () => { if (cur > 0) { cur--; apply(false); } };
 controls.addEventListener('change', drawThumbs);
 $('next').onclick = next; $('prev').onclick = prev; $('resetBtn').onclick = resetView;
 addEventListener('keydown', e => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); });
-$('phead').onclick = () => { const c = $('plist').classList.toggle('closed'); $('ptoggle').textContent = c ? '▸' : '▾'; };
+$('phead').onclick = () => { const c = $('plist').classList.toggle('closed'); $('ptoggle').textContent = c ? '▸' : '▾'; updateView(); };
 
 renderer.setAnimationLoop(() => {
   groups.forEach(g => { const u = g.userData; if (Math.abs(u.drop) > .01) { u.drop *= .86; g.position.y = u.drop; } else { u.drop = 0; g.position.y = 0; } });
+  if (goal) { const dir = camera.position.clone().sub(controls.target), d0 = dir.length() || 1; const nd = d0 + (goal.d - d0) * .12;
+    controls.target.lerp(goal.c, .12); camera.position.copy(controls.target).add(dir.normalize().multiplyScalar(nd)); if (--goal.n <= 0) goal = null; }
   controls.update(); renderer.render(scene, camera);
 });
 
@@ -270,7 +289,7 @@ function drawThumbs() {
   });
 }
 function thumb(dimStr, col, dir) {
-  if (dimStr[0] === 'r') return thumbReal(dimStr, dir);
+  if (dimStr[0] === 'r' || dimStr[0] === 's') return thumbReal(dimStr, dir);
   const key = dimStr + '|' + col; if (thumbCache[key]) return drawTo(thumbCache[key], dir);
   if (!thumbR) { thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); thumbR.setPixelRatio(1); thumbR.setSize(128, 128); }
   const [w, h, d] = dimStr.split(',').map(Number), sc = new THREE.Scene();
@@ -331,10 +350,12 @@ const realSrc = {}, realIds = {};
 function thumbReal(key, dir) {
   let c = thumbCache[key];
   if (!c) {
-    const o = realSrc[key].clone(true); o.matrix.identity(); o.matrixAutoUpdate = false; o.updateMatrixWorld(true);
+    const src = realSrc[key], o = new THREE.Group();
+    if (Array.isArray(src)) src.forEach(x => o.add(x.clone(true)));
+    else { const cl = src.clone(true); cl.matrix.identity(); cl.matrixAutoUpdate = false; o.add(cl); }
+    o.updateMatrixWorld(true);
     const bx = new THREE.Box3().setFromObject(o), ctr = bx.getCenter(new THREE.Vector3()), sz = bx.getSize(new THREE.Vector3()).length() || 1;
-    o.matrix.makeTranslation(-ctr.x, -ctr.y, -ctr.z);
-    const g2 = new THREE.Group(); g2.add(o); g2.rotation.x = Math.PI; g2.scale.setScalar(2 / sz);
+    const g2 = new THREE.Group(); o.position.set(-ctr.x, -ctr.y, -ctr.z); g2.add(o); g2.rotation.x = Math.PI; g2.scale.setScalar(2 / sz);
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1));
     const li = new THREE.DirectionalLight(0xffffff, .8); li.position.set(3, 6, 4); sc.add(li); sc.add(g2);
     c = thumbCache[key] = { sc, rad: 1.2 };
@@ -349,32 +370,64 @@ function buildReal(model) {
   model.updateMatrixWorld(true);
   groups.forEach(g => root.remove(g)); groups.length = 0;
   Object.keys(thumbCache).forEach(k => delete thumbCache[k]);
-  const K = 20, items = [];
-  // Ambil part "daun" (termasuk part di dalam submodel) supaya step pembuatan submodel ikut tampil berurutan
-  (function walk(o) {
+  const K = 20, items = [], steps = []; let nid = 0;
+  function mk(o) {
     const kids = o.children.filter(k => k.isGroup), direct = o.children.filter(k => !k.isGroup && (k.isMesh || k.isLineSegments));
     const isPart = /\.dat$/i.test((o.userData && o.userData.fileName) || '');
-    if (isPart || !kids.length) { if (o !== model || direct.length) items.push({ c: o, st: stepOf(o), wm: o.matrixWorld.clone() }); return; }
-    if (direct.length) { const ex = new THREE.Group(); direct.forEach(d => ex.add(d)); items.push({ c: ex, st: stepOf(o), wm: o.matrixWorld.clone() }); }
-    kids.forEach(walk);
-  })(model);
+    const leaf = (c, wm) => { const st = stepOf(o), it = { c, wm, idx: items.length }; items.push(it); return { leaf: true, it, lo: st, hi: st, cnt: 1 }; };
+    if (isPart || !kids.length) return (o === model && !direct.length) ? { leaf: false, kids: [], lo: 0, hi: 0, cnt: 0, id: ++nid } : leaf(o, o.matrixWorld.clone());
+    const ch = [];
+    if (direct.length) { const ex = new THREE.Group(); direct.forEach(d => ex.add(d)); ch.push(leaf(ex, o.matrixWorld.clone())); }
+    kids.forEach(k => ch.push(mk(k)));
+    return { leaf: false, kids: ch, lo: Math.min.apply(null, ch.map(n => n.lo)), hi: Math.max.apply(null, ch.map(n => n.hi)), cnt: ch.reduce((a, n) => a + n.cnt, 0), id: ++nid };
+  }
+  const flat = n => n.leaf ? [n.it.idx] : n.kids.reduce((a, k) => a.concat(flat(k)), []);
+  // Setiap submodel menghasilkan step-nya sendiri (hanya submodel itu yang tampil), lalu step "pasang" di model induk
+  function gen(n) {
+    if (n.leaf) return [n.it.idx];
+    const batches = []; let b = null, prev = null;
+    n.kids.forEach(k => { if (!b || k.lo > prev.hi) { b = []; batches.push(b); } b.push(k); prev = k; });
+    const built = [];
+    batches.forEach(bt => {
+      const nw = [], subs = [];
+      bt.forEach(k => {
+        if (k.leaf || k.cnt <= 1) Array.prototype.push.apply(nw, flat(k));
+        else { const ix = gen(k); Array.prototype.push.apply(nw, ix); subs.push({ id: k.id, ix }); }
+      });
+      Array.prototype.push.apply(built, nw);
+      steps.push({ vis: built.slice(), hl: nw, subs, ctx: n.id });
+    });
+    return built;
+  }
+  const rootNode = mk(model);
+  ROOTID = rootNode.leaf ? -2 : rootNode.id;
+  if (rootNode.leaf) steps.push({ vis: [rootNode.it.idx], hl: [rootNode.it.idx], subs: [], ctx: ROOTID }); else gen(rootNode);
+  if (!steps.length) steps.push({ vis: [], hl: [], subs: [], ctx: ROOTID });
   items.forEach(it => {
     const c = it.c, g = new THREE.Group();
     c.matrix.copy(it.wm); c.matrixAutoUpdate = false; g.add(c);
     let hex = 0; c.traverse(o => { if (!hex && o.isMesh && o.material && o.material.color) hex = o.material.color.getHex(); });
     const id = (c.userData.fileName || c.name || 'p') + '|' + hex;
     if (!realIds[id]) { realIds[id] = 'r' + Object.keys(realIds).length; realSrc[realIds[id]] = c.clone(true); }
-    g.userData = { step: it.st, drop: 0, key: realIds[id], color: hex, k: K, sgn: -1 };
+    g.userData = { step: 0, drop: 0, key: realIds[id], color: hex, k: K, sgn: -1 };
     root.add(g); groups.push(g);
   });
+  steps.forEach(st => st.subs.forEach(sb => { if (!realSrc['s' + sb.id]) realSrc['s' + sb.id] = sb.ix.map(i => items[i].c.clone(true)); }));
+  SEQ = steps.map(st => {
+    const vis = new Uint8Array(items.length), hl = new Uint8Array(items.length), cnt = {}, inSub = new Set();
+    st.vis.forEach(i => { vis[i] = 1; }); st.hl.forEach(i => { hl[i] = 1; });
+    st.subs.forEach(sb => sb.ix.forEach(i => inSub.add(i)));
+    st.hl.forEach(i => { if (inSub.has(i)) return; const u = groups[i].userData, k = u.key + '|' + u.color; cnt[k] = (cnt[k] || 0) + 1; });
+    st.subs.forEach(sb => { cnt['s' + sb.id + '|0'] = 1; });
+    return { vis, hl, ctx: st.ctx, list: Object.entries(cnt) };
+  });
+  maxStep = Math.max(0, SEQ.length - 1);
   root.position.set(0, 0, 0); root.rotation.x = Math.PI; root.scale.setScalar(1 / K);
-  const uniq = Array.from(new Set(groups.map(g => g.userData.step))).sort((a, b) => a - b);
-  groups.forEach(g => { g.userData.step = uniq.indexOf(g.userData.step); }); maxStep = Math.max(0, uniq.length - 1);
   root.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(root), c0 = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() || 10;
   controls.minDistance = r * .1; controls.maxDistance = r * 6; camera.near = r * .01; camera.far = r * 20; camera.updateProjectionMatrix();
   home.t.copy(c0); home.p.set(c0.x + r * .8, c0.y + r * .6, c0.z + r * .9); resetView();
-  cur = 0; apply(false); $('main').style.display = 'none';
+  cur = 0; lastCtx = -99; apply(false); $('main').style.display = 'none';
 }
 const ldr = new THREE.LDrawLoader(); ldr.separateObjects = true; ldr.smoothNormals = false; ldr.setPartsLibraryPath(LD_BASE);
 ldr.manager.onProgress = (u, i, n) => { if ($('status').style.display === 'block' && $('status').className !== 'err') status('Loading parts… ' + i + '/' + n); };
@@ -419,6 +472,10 @@ window.loadModel = async () => {
     if (ldr.parse.length >= 4) ldr.parse(text, LD_BASE, done, fail); else ldr.parse(text, done, fail);
   } catch (e) { clearTimeout(timer); status('Error: ' + (e.message || e), 'err'); }
 };
+let panMode = false;
+$('panBtn').onclick = () => { panMode = !panMode; controls.touches.ONE = panMode ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = panMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; $('panBtn').classList.toggle('sel', panMode); };
+$('uiBtn').onclick = () => { document.body.classList.toggle('hideui'); updateView(); };
+addEventListener('resize', updateView);
 if (window.Android) { $('rotBtn').style.display = ''; $('rotBtn').onclick = () => Android.rotate(); }
 window.libMsg = m => { $('libMsg').textContent = m; if ($('libBox').style.display === 'none') status(m, m.indexOf('Error') === 0 ? 'err' : ''); };
 window.setLib = ready => { $('libBox').style.display = ready ? 'none' : 'flex'; $('mainBtns').style.display = ready ? 'flex' : 'none'; };
