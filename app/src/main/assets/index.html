@@ -46,6 +46,14 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-rad
 .grp{flex-direction:column;align-items:center;width:100%}.grp button{margin:6px 0}
 #status{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 56px);max-width:520px;margin:0 auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 36px 10px 12px;font-size:13px;display:none;z-index:25;word-break:break-word}#status.err{border-color:var(--accent)}#stx{position:absolute;right:12px;top:8px;cursor:pointer;color:var(--muted)}
 body.hideui .bar{display:none}#panBtn.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.part{cursor:pointer}#bigc{width:260px;height:260px;max-width:100%}
+.overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:6;overflow-y:auto;display:none;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 24px;box-sizing:border-box}
+#tGrid{display:flex;flex-wrap:wrap}
+.mcard{width:calc(50% - 10px);margin:5px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;cursor:pointer}
+.mcard .th{height:0;padding-top:75%;background:var(--line) center/cover no-repeat}
+.mcard .mn{padding:8px 10px;font-size:13px;font-weight:600;word-break:break-word}
+@media (min-width:700px){.mcard{width:calc(25% - 10px)}}
+.chip2{margin:4px 5px;padding:7px 14px;border-radius:999px;font-size:13px}.chip2.sel{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 <script>
 function status(msg, kind) { var e = document.getElementById('status'); if (!e) return; if (!msg) { e.style.display = 'none'; return; } document.getElementById('stmsg').textContent = msg; e.className = kind || ''; e.style.display = 'block'; }
@@ -77,6 +85,7 @@ window.addEventListener('unhandledrejection', function (e) { status('Error: ' + 
   </div>
   <div class="grp" id="mainBtns" style="display:none">
     <button class="primary" id="bOpen" data-i="open"></button>
+    <button id="bAsk" data-i="ask"></button>
     <button id="bSet" data-i="settings"></button>
     <button id="bTut" data-i="tutorial"></button>
     <button id="bCred" data-i="credits"></button>
@@ -105,22 +114,47 @@ window.addEventListener('unhandledrejection', function (e) { status('Error: ' + 
   <div id="credBody"></div>
   <button class="close primary" data-close data-i="close"></button>
 </div></div>
+<div class="modal" id="mPart"><div class="card" style="text-align:center">
+  <canvas id="bigc"></canvas>
+  <h2 id="pName" style="margin:10px 0 2px"></h2>
+  <div id="pNo" style="color:var(--muted);font-size:12px"></div>
+  <div id="pQty" style="margin-top:8px;font-size:14px"></div>
+  <div id="pSize" style="margin-top:4px;font-size:14px"></div>
+  <button class="close primary" data-close data-i="close"></button>
+</div></div>
+<div class="modal" id="mPin"><div class="card">
+  <h2 data-i="pinTitle"></h2>
+  <input type="password" id="pinIn" inputmode="numeric" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:20px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+  <div id="pinErr" style="color:var(--accent);min-height:20px;font-size:13px;margin-top:6px"></div>
+  <button class="close primary" id="pinOk" data-i="pinOk"></button>
+  <button class="close" data-close data-i="close"></button>
+</div></div>
+<div class="overlay" id="teacher">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <h2 style="margin:0;font-size:20px" data-i="ask"></h2>
+    <div><button id="tRef" data-i="tRef" style="padding:7px 12px;font-size:13px"></button><button id="tBack" data-i="close" style="padding:7px 12px;font-size:13px;margin-left:8px"></button></div>
+  </div>
+  <div id="tCats" style="margin:4px -5px 6px;display:flex;flex-wrap:wrap"></div>
+  <div id="tMsg" style="color:var(--muted);font-size:14px;margin:6px 0"></div>
+  <div id="tGrid"></div>
+</div>
 <div id="toast"></div>
 <div id="status"><span id="stmsg"></span><span id="stx" onclick="status('')">✕</span></div>
 
+<script src="config.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="vendor/LDrawLoader.js"></script>
 <script>
 const I = {
- en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',libNeed:'The parts library (LDraw complete.zip) is required first. Download it, or import a copy from your device.',dl:'Download library',imp:'Import complete.zip',lib:'Parts library',impBtn:'Import zip',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',sub:'Sub-model',
+ en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',libNeed:'The parts library (LDraw complete.zip) is required first. Download it, or import a copy from your device.',dl:'Download library',imp:'Import complete.zip',lib:'Parts library',impBtn:'Import zip',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',sub:'Sub-model',size:'Size',qty:'Quantity',unknown:'Unknown part (not in library)',partsN:'parts',ask:'Ask your teacher',pinTitle:'Enter PIN',pinOk:'OK',pinBad:'Wrong PIN',tLoading:'Loading models…',tErr:'Could not load the model list',tCfg:'GitHub repo is not configured yet (edit assets/config.js).',tEmpty:'No models found in the repo.',tRef:'Refresh',all:'All',other:'Other',
   ver:'Version 0.2 (prototype)',c1:'3D engine: three.js (MIT license)',c2:'Brick library: LDraw.org (CC BY 2.0)',c3:'Design files: BrickLink Studio (.io)',c4:'Developer: your name here',disc:'This is an unofficial fan-made viewer. LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app. BrickLink Studio belongs to its respective owners.',
   toast:'Prototype: showing the demo model. The Android app will read your .io file.',
-  tut:['Tap Open file and choose a .io design from BrickLink Studio.','Drag with one finger to orbit around the model.','Pinch with two fingers (or scroll) to zoom in and out.','Tap Next to add the next step, Previous to go back.','New parts are highlighted, and listed in the Parts panel above the buttons. Tap the panel title to hide or show it.','Tap Reset view if you get lost, or Menu to go back.','Drag with two fingers to move (pan) the model up, down or sideways. Or tap ✥ and move it with one finger.','Tap 👁 to hide the panel and see the whole model. The model is centered in the free area above the panel.','When a sub-model is being built, only that sub-model is shown. The full model returns when it is attached.','Change highlight color, thickness, language and theme in Settings.']},
- id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',libNeed:'Library part (LDraw complete.zip) diperlukan dulu. Unduh, atau impor salinan dari perangkatmu.',dl:'Unduh library',imp:'Impor complete.zip',lib:'Library part',impBtn:'Impor zip',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',sub:'Submodel',
+  tut:['Tap Open file and choose a .io design from BrickLink Studio.','Drag with one finger to orbit around the model.','Pinch with two fingers (or scroll) to zoom in and out.','Tap Next to add the next step, Previous to go back.','New parts are highlighted, and listed in the Parts panel above the buttons. Tap the panel title to hide or show it.','Tap Reset view if you get lost, or Menu to go back.','Drag with two fingers to move (pan) the model up, down or sideways. Or tap ✥ and move it with one finger.','Tap 👁 to hide the panel and see the whole model. The model is centered in the free area above the panel.','When a sub-model is being built, only that sub-model is shown. The full model returns when it is attached.','Ask your teacher: enter the PIN to browse models shared by your teacher, then tap one to open it.','Tap a part in the Parts panel to see it larger, with its name and size.','Change highlight color, thickness, language and theme in Settings.']},
+ id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',libNeed:'Library part (LDraw complete.zip) diperlukan dulu. Unduh, atau impor salinan dari perangkatmu.',dl:'Unduh library',imp:'Impor complete.zip',lib:'Library part',impBtn:'Impor zip',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',sub:'Submodel',size:'Ukuran',qty:'Jumlah',unknown:'Part tidak dikenal (tidak ada di library)',partsN:'part',ask:'Ask your teacher',pinTitle:'Masukkan PIN',pinOk:'OK',pinBad:'PIN salah',tLoading:'Memuat daftar model…',tErr:'Gagal memuat daftar model',tCfg:'Repo GitHub belum diatur (edit assets/config.js).',tEmpty:'Tidak ada model di repo.',tRef:'Muat ulang',all:'Semua',other:'Lainnya',
   ver:'Versi 0.2 (prototype)',c1:'Mesin 3D: three.js (lisensi MIT)',c2:'Library brick: LDraw.org (CC BY 2.0)',c3:'File desain: BrickLink Studio (.io)',c4:'Developer: isi namamu di sini',disc:'Ini viewer buatan penggemar dan tidak resmi. LEGO® adalah merek dagang LEGO Group yang tidak mendukung aplikasi ini. BrickLink Studio milik pemiliknya masing-masing.',
   toast:'Prototype: menampilkan model demo. Aplikasi Android akan membaca file .io kamu.',
-  tut:['Ketuk Buka file lalu pilih desain .io dari BrickLink Studio.','Geser 1 jari untuk memutar (orbit) model.','Cubit dengan 2 jari (atau scroll) untuk zoom in/out.','Ketuk Berikutnya untuk menambah step, Sebelumnya untuk mundur.','Part baru diberi highlight dan dicantumkan di panel Part di atas tombol. Ketuk judul panel untuk menyembunyikan/menampilkan.','Ketuk Reset tampilan jika tersesat, atau Menu untuk kembali.','Geser dengan 2 jari untuk memindahkan (pan) model ke atas, bawah, atau samping. Atau ketuk ✥ lalu geser dengan 1 jari.','Ketuk 👁 untuk menyembunyikan panel dan melihat seluruh model. Model otomatis diposisikan di area kosong di atas panel.','Saat submodel dibuat, hanya submodel itu yang tampil. Model utama muncul lagi saat submodel dipasang.','Atur warna, tebal highlight, bahasa, dan tema di Pengaturan.']}
+  tut:['Ketuk Buka file lalu pilih desain .io dari BrickLink Studio.','Geser 1 jari untuk memutar (orbit) model.','Cubit dengan 2 jari (atau scroll) untuk zoom in/out.','Ketuk Berikutnya untuk menambah step, Sebelumnya untuk mundur.','Part baru diberi highlight dan dicantumkan di panel Part di atas tombol. Ketuk judul panel untuk menyembunyikan/menampilkan.','Ketuk Reset tampilan jika tersesat, atau Menu untuk kembali.','Geser dengan 2 jari untuk memindahkan (pan) model ke atas, bawah, atau samping. Atau ketuk ✥ lalu geser dengan 1 jari.','Ketuk 👁 untuk menyembunyikan panel dan melihat seluruh model. Model otomatis diposisikan di area kosong di atas panel.','Saat submodel dibuat, hanya submodel itu yang tampil. Model utama muncul lagi saat submodel dipasang.','Ask your teacher: masukkan PIN untuk melihat model yang dibagikan gurumu, lalu ketuk salah satu untuk membukanya.','Ketuk sebuah part di panel Part untuk melihatnya lebih besar beserta nama dan ukurannya.','Atur warna, tebal highlight, bahasa, dan tema di Pengaturan.']}
 };
 const $ = id => document.getElementById(id);
 let cfg = { lang: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', hlColor: '#ffb000', hlWidth: 4 };
@@ -300,7 +334,7 @@ function thumb(dimStr, col, dir) {
   g.add(new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: 0, transparent: true, opacity: .25 })));
   for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) { const s = new THREE.Mesh(stud, m); s.position.set(-w / 2 + i + .5, h / 2 + .11, -d / 2 + j + .5); g.add(s); }
   sc.add(g);
-  thumbCache[key] = { sc, rad: Math.sqrt(w * w + h * h + d * d) / 2 + .3 };
+  thumbCache[key] = { sc, rad: Math.sqrt(w * w + h * h + d * d) / 2 + .3, size: new THREE.Vector3(w * 20, h * 20, d * 20) };
   return drawTo(thumbCache[key], dir);
 }
 const CR = {
@@ -358,7 +392,7 @@ function thumbReal(key, dir) {
     const g2 = new THREE.Group(); o.position.set(-ctr.x, -ctr.y, -ctr.z); g2.add(o); g2.rotation.x = Math.PI; g2.scale.setScalar(2 / sz);
     const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1));
     const li = new THREE.DirectionalLight(0xffffff, .8); li.position.set(3, 6, 4); sc.add(li); sc.add(g2);
-    c = thumbCache[key] = { sc, rad: 1.2 };
+    c = thumbCache[key] = { sc, rad: 1.2, size: bx.getSize(new THREE.Vector3()) };
   }
   return drawTo(c, dir);
 }
@@ -427,7 +461,7 @@ function buildReal(model) {
   const bb = new THREE.Box3().setFromObject(root), c0 = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() || 10;
   controls.minDistance = r * .1; controls.maxDistance = r * 6; camera.near = r * .01; camera.far = r * 20; camera.updateProjectionMatrix();
   home.t.copy(c0); home.p.set(c0.x + r * .8, c0.y + r * .6, c0.z + r * .9); resetView();
-  cur = 0; lastCtx = -99; apply(false); $('main').style.display = 'none';
+  cur = 0; lastCtx = -99; apply(false); $('main').style.display = 'none'; $('teacher').style.display = 'none';
 }
 const ldr = new THREE.LDrawLoader(); ldr.separateObjects = true; ldr.smoothNormals = false; ldr.setPartsLibraryPath(LD_BASE);
 ldr.manager.onProgress = (u, i, n) => { if ($('status').style.display === 'block' && $('status').className !== 'err') status('Loading parts… ' + i + '/' + n); };
@@ -471,6 +505,133 @@ window.loadModel = async () => {
     const fail = e => { clearTimeout(timer); status('Parse error: ' + ((e && e.message) || e), 'err'); };
     if (ldr.parse.length >= 4) ldr.parse(text, LD_BASE, done, fail); else ldr.parse(text, done, fail);
   } catch (e) { clearTimeout(timer); status('Error: ' + (e.message || e), 'err'); }
+};
+// ---- popup detail part ----
+const partNames = {};
+async function partName(fn) {
+  const f = String(fn || '').toLowerCase().replace(/\\/g, '/'); if (!f) return null;
+  if (partNames[f] !== undefined) return partNames[f];
+  let nm = null;
+  for (const d of ['parts/', 'p/']) {
+    try { const r = await fetch(LD_BASE + d + f);
+      if (r.ok) { const l = (await r.text()).split(/\r?\n/)[0].trim(); if (l.indexOf('0 ') === 0) { nm = l.slice(2).replace(/^[=_~]+\s*/, ''); break; } } } catch (e) {}
+  }
+  return partNames[f] = nm;
+}
+let bigR = null, bigC = null, bigRun = false, bigDrag = false, bigAz = 0.8, bigEl = 0.5, bigX = 0, bigY = 0;
+const bcam = new THREE.PerspectiveCamera(30, 1, .1, 300);
+function bigLoop() {
+  if (!$('mPart').classList.contains('on') || !bigC) { bigRun = false; return; }
+  if (!bigDrag) bigAz += 0.012;
+  bcam.position.set(Math.cos(bigEl) * Math.sin(bigAz), Math.sin(bigEl), Math.cos(bigEl) * Math.cos(bigAz)).multiplyScalar(bigC.rad / Math.sin(15 * Math.PI / 180));
+  bcam.lookAt(0, 0, 0); bigR.render(bigC.sc, bcam); requestAnimationFrame(bigLoop);
+}
+async function openPart(n, col, qty) {
+  const c = thumbCache[n] || thumbCache[n + '|' + col]; if (!c) return;
+  if (!bigR) {
+    const cv = $('bigc'); bigR = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    bigR.setPixelRatio(Math.min(devicePixelRatio, 2)); bigR.setSize(260, 260, false);
+    cv.addEventListener('pointerdown', e => { bigDrag = true; bigX = e.clientX; bigY = e.clientY; });
+    addEventListener('pointerup', () => { bigDrag = false; });
+    cv.addEventListener('pointermove', e => { if (!bigDrag) return; bigAz -= (e.clientX - bigX) * .01; bigEl = Math.max(-1.2, Math.min(1.4, bigEl + (e.clientY - bigY) * .01)); bigX = e.clientX; bigY = e.clientY; });
+  }
+  bigC = c;
+  const arr = [c.size.x, c.size.y, c.size.z].sort((a, b) => b - a);
+  $('pQty').textContent = T('qty') + ': ' + qty;
+  $('pSize').textContent = T('size') + ': ' + arr.map(v => (v * 0.4).toFixed(1)).join(' × ') + ' mm  ·  ≈ ' + arr.map(v => +(v / 20).toFixed(1)).join(' × ') + ' studs';
+  $('pName').textContent = ''; $('pNo').textContent = '';
+  $('mPart').classList.add('on');
+  if (!bigRun) { bigRun = true; requestAnimationFrame(bigLoop); }
+  const src = realSrc[n];
+  if (Array.isArray(src)) { $('pName').textContent = T('sub') + ' · ' + src.length + ' ' + T('partsN'); return; }
+  if (src) {
+    const fn = (src.userData && src.userData.fileName) || '';
+    if (fn.toLowerCase() === '__missing.dat') { $('pName').textContent = T('unknown'); return; }
+    $('pNo').textContent = fn.replace(/\.dat$/i, '');
+    $('pName').textContent = fn ? '…' : '';
+    const nm = await partName(fn); if ($('mPart').classList.contains('on') && bigC === c) $('pName').textContent = nm || fn;
+    return;
+  }
+  const g = groups.find(x => x.userData.dims && x.userData.dims.join(',') === n && String(x.userData.color) === String(col));
+  $('pName').textContent = (g && g.userData.name) || '';
+}
+$('plist').onclick = e => {
+  const el = e.target.closest ? e.target.closest('.part') : null; if (!el) return;
+  const cv = el.querySelector('canvas'), b = el.querySelector('b');
+  openPart(cv.dataset.d, cv.dataset.c, b ? b.textContent : '');
+};
+// ---- Ask your teacher (model dari repo GitHub) ----
+const PIN_HASH = 'cac2fc3b4847dd3811c49dbd44452d1a3e4643d26385b7b92a46506438d94628';
+let tUnlocked = false, tList = null;
+async function sha256(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function showTeacher() { $('teacher').style.display = 'block'; if (!tList) loadTeacher(); }
+async function checkPin() {
+  try {
+    const h = await sha256($('pinIn').value.trim());
+    if (h === PIN_HASH) { tUnlocked = true; $('mPin').classList.remove('on'); showTeacher(); }
+    else { $('pinErr').textContent = T('pinBad'); $('pinIn').value = ''; }
+  } catch (e) { $('pinErr').textContent = 'Error: ' + (e.message || e); }
+}
+let tCat = 'ALL';
+function renderTeacher() {
+  const cats = [], seen = {}, pref = (window.TEACHER_CONFIG && window.TEACHER_CONFIG.categories) || [];
+  (tList || []).forEach(m => { if (!seen[m.cat]) { seen[m.cat] = 1; cats.push(m.cat); } });
+  cats.sort((a, b) => { const ia = pref.indexOf(a), ib = pref.indexOf(b); return ((ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)) || a.localeCompare(b); });
+  $('tCats').innerHTML = '';
+  [['ALL', T('all')]].concat(cats.map(c => [c, c || T('other')])).forEach(kv => {
+    const b = document.createElement('button'); b.className = 'chip2' + (kv[0] === tCat ? ' sel' : ''); b.textContent = kv[1];
+    b.onclick = () => { tCat = kv[0]; renderTeacher(); }; $('tCats').appendChild(b);
+  });
+  $('tGrid').innerHTML = '';
+  const shown = (tList || []).filter(m => tCat === 'ALL' || m.cat === tCat);
+  $('tMsg').textContent = shown.length ? '' : T('tEmpty');
+  shown.forEach(m => {
+    const card = document.createElement('div'), th = document.createElement('div'), nm = document.createElement('div');
+    card.className = 'mcard'; th.className = 'th'; nm.className = 'mn'; nm.textContent = m.name;
+    if (m.img) th.style.backgroundImage = 'url("' + m.img + '")';
+    card.appendChild(th); card.appendChild(nm);
+    card.onclick = () => { if (window.Android) Android.openRemote(m.io, m.name); else toast('Android only'); };
+    $('tGrid').appendChild(card);
+  });
+}
+async function loadTeacher() {
+  const c = window.TEACHER_CONFIG || {}; $('tGrid').innerHTML = ''; $('tCats').innerHTML = '';
+  if (!c.repo || c.repo.indexOf('YOUR_') === 0) { $('tMsg').textContent = T('tCfg'); return; }
+  $('tMsg').textContent = T('tLoading');
+  try {
+    const br = c.branch || 'main', base = (c.path || '').replace(/^\/+|\/+$/g, '');
+    const r = await fetch('https://api.github.com/repos/' + c.repo + '/git/trees/' + encodeURIComponent(br) + '?recursive=1', { headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status + (r.status === 403 ? ' (rate limit, try again later)' : ''));
+    const data = await r.json(); if (!Array.isArray(data.tree)) throw new Error('Unexpected response');
+    const ios = {}, imgs = {};
+    data.tree.forEach(f => {
+      if (f.type !== 'blob') return;
+      let path = f.path;
+      if (base) { if (path.indexOf(base + '/') !== 0) return; path = path.slice(base.length + 1); }
+      const m = path.match(/^(?:(.*)\/)?([^\/]+)\.(io|jpe?g|png)$/i); if (!m) return;
+      const dir = m[1] || '', cat = dir.split('/')[0], key = (dir + '/' + m[2]).toLowerCase();
+      const raw = 'https://raw.githubusercontent.com/' + c.repo + '/' + encodeURIComponent(br) + '/' + f.path.split('/').map(encodeURIComponent).join('/');
+      if (m[3].toLowerCase() === 'io') ios[key] = { name: m[2], cat: cat, io: raw }; else imgs[key] = raw;
+    });
+    tList = Object.keys(ios).map(k => ({ name: ios[k].name, cat: ios[k].cat, io: ios[k].io, img: imgs[k] || '' }));
+    tList.sort((a, b) => a.name.localeCompare(b.name));
+    if (tCat !== 'ALL' && !tList.some(m => m.cat === tCat)) tCat = 'ALL';
+    renderTeacher();
+  } catch (e) { tList = null; $('tMsg').textContent = T('tErr') + ': ' + (e.message || e); }
+}
+$('bAsk').onclick = () => { if (tUnlocked) showTeacher(); else { $('pinIn').value = ''; $('pinErr').textContent = ''; $('mPin').classList.add('on'); setTimeout(() => $('pinIn').focus(), 150); } };
+$('pinOk').onclick = checkPin;
+$('pinIn').onkeydown = e => { if (e.key === 'Enter') checkPin(); };
+$('tBack').onclick = () => { $('teacher').style.display = 'none'; };
+$('tRef').onclick = () => { tList = null; loadTeacher(); };
+window.handleBack = () => {
+  const open = Array.from(document.querySelectorAll('.modal.on'));
+  if (open.length) { open.forEach(x => x.classList.remove('on')); return; }
+  if ($('teacher').style.display === 'block') { $('teacher').style.display = 'none'; return; }
+  $('main').style.display = 'flex';
 };
 let panMode = false;
 $('panBtn').onclick = () => { panMode = !panMode; controls.touches.ONE = panMode ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; controls.mouseButtons.LEFT = panMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; $('panBtn').classList.toggle('sel', panMode); };

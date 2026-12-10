@@ -51,6 +51,9 @@ class MainActivity : AppCompatActivity() {
         fun downloadLib() { downloadLibrary() }
 
         @JavascriptInterface
+        fun openRemote(url: String, name: String) { openRemoteIo(url, name) }
+
+        @JavascriptInterface
         fun importLib() { runOnUiThread { pickZip.launch(arrayOf("*/*")) } }
 
         @JavascriptInterface
@@ -126,18 +129,61 @@ class MainActivity : AppCompatActivity() {
         js("status(" + JSONObject.quote(msg) + (if (err) ",'err'" else "") + ")")
     private fun toast(msg: String) = js("toast(" + JSONObject.quote(msg) + ")")
 
+    private fun processIo(tmp: File) {
+        val zip = ZipFile(tmp, "soho0909".toCharArray())
+        val h = zip.getFileHeader("model.ldr") ?: zip.getFileHeader("modelv2.ldr")
+            ?: throw Exception("model.ldr not found in .io file")
+        val bytes = zip.getInputStream(h).use { it.readBytes() }
+        File(ldrawDir, "_model.ldr").writeBytes(bytes)
+        js("loadModel()")
+    }
+
+    // Download a .io from the teacher's GitHub repo, then open it like a local file
+    private fun openRemoteIo(url: String, name: String) {
+        if (!url.startsWith("https://raw.githubusercontent.com/")) { status("Invalid model URL", true); return }
+        if (!libReady()) { status("Parts library not installed", true); return }
+        if (busy) return
+        busy = true
+        Thread {
+            try {
+                status("Downloading $name…")
+                val conn = URL(url).openConnection()
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                val total = conn.contentLengthLong
+                val tmp = File(cacheDir, "model.io")
+                val buf = ByteArray(32 * 1024)
+                var read = 0L
+                var last = -1
+                conn.getInputStream().use { i ->
+                    tmp.outputStream().use { o ->
+                        while (true) {
+                            val n = i.read(buf)
+                            if (n < 0) break
+                            o.write(buf, 0, n)
+                            read += n
+                            if (total > 0) {
+                                val p = (read * 100 / total).toInt()
+                                if (p != last) { last = p; status("Downloading $name… $p%") }
+                            }
+                        }
+                    }
+                }
+                status("Loading model…")
+                processIo(tmp)
+            } catch (e: Exception) {
+                status("Error: ${e.message}", true)
+            } finally { busy = false }
+        }.start()
+    }
+
     private fun openIo(uri: Uri) {
         Thread {
             try {
                 status("Loading model…")
                 val tmp = File(cacheDir, "model.io")
                 contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-                val zip = ZipFile(tmp, "soho0909".toCharArray())
-                val h = zip.getFileHeader("model.ldr") ?: zip.getFileHeader("modelv2.ldr")
-                    ?: throw Exception("model.ldr not found in .io file")
-                val bytes = zip.getInputStream(h).use { it.readBytes() }
-                File(ldrawDir, "_model.ldr").writeBytes(bytes)
-                js("loadModel()")
+                processIo(tmp)
             } catch (e: Exception) {
                 status("Error: ${e.message}", true)
             }
@@ -226,6 +272,6 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        web.evaluateJavascript("document.getElementById('main').style.display='flex'", null)
+        web.evaluateJavascript("handleBack()", null)
     }
 }
