@@ -88,6 +88,7 @@ window.addEventListener('unhandledrejection', function (e) { status('Error: ' + 
   <div class="set"><span data-i="hlColor"></span><input type="color" id="hlColor"></div>
   <div class="set"><span data-i="hlWidth"></span><input type="range" id="hlWidth" min="0" max="10" step="1"></div>
   <div class="set"><span data-i="lang"></span><div class="seg" id="langSeg"><button data-v="en">English</button><button data-v="id">Indonesia</button></div></div>
+  <div class="set"><span data-i="lib"></span><button id="bImp2" data-i="impBtn" style="padding:7px 12px;font-size:13px"></button></div>
   <div class="set"><span data-i="theme"></span><div class="seg" id="themeSeg"><button data-v="light" data-i="light"></button><button data-v="dark" data-i="dark"></button></div></div>
   <button class="close primary" data-close data-i="close"></button>
 </div></div>
@@ -109,16 +110,13 @@ window.addEventListener('unhandledrejection', function (e) { status('Error: ' + 
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
 <script src="vendor/LDrawLoader.js"></script>
-<script src="vendor/LineSegmentsGeometry.js"></script>
-<script src="vendor/LineMaterial.js"></script>
-<script src="vendor/LineSegments2.js"></script>
 <script>
 const I = {
- en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',libNeed:'The parts library (LDraw complete.zip) is required first. Download it, or import a copy from your device.',dl:'Download library',imp:'Import complete.zip',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',
+ en:{menu:'☰ Menu',reset:'Reset view',prev:'◀ Previous',next:'Next ▶',tag:'Building instruction viewer',open:'Open file',libNeed:'The parts library (LDraw complete.zip) is required first. Download it, or import a copy from your device.',dl:'Download library',imp:'Import complete.zip',lib:'Parts library',impBtn:'Import zip',settings:'Settings',tutorial:'Tutorial',credits:'Credits',close:'Close',hlColor:'Highlight color',hlWidth:'Highlight thickness',lang:'Language',theme:'Theme',light:'Light',dark:'Dark',parts:'Parts in this step',step:'Step',
   ver:'Version 0.2 (prototype)',c1:'3D engine: three.js (MIT license)',c2:'Brick library: LDraw.org (CC BY 2.0)',c3:'Design files: BrickLink Studio (.io)',c4:'Developer: your name here',disc:'This is an unofficial fan-made viewer. LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app. BrickLink Studio belongs to its respective owners.',
   toast:'Prototype: showing the demo model. The Android app will read your .io file.',
   tut:['Tap Open file and choose a .io design from BrickLink Studio.','Drag with one finger to orbit around the model.','Pinch with two fingers (or scroll) to zoom in and out.','Tap Next to add the next step, Previous to go back.','New parts are highlighted, and listed in the Parts panel above the buttons. Tap the panel title to hide or show it.','Tap Reset view if you get lost, or Menu to go back.','Change highlight color, thickness, language and theme in Settings.']},
- id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',libNeed:'Library part (LDraw complete.zip) diperlukan dulu. Unduh, atau impor salinan dari perangkatmu.',dl:'Unduh library',imp:'Impor complete.zip',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',
+ id:{menu:'☰ Menu',reset:'Reset tampilan',prev:'◀ Sebelumnya',next:'Berikutnya ▶',tag:'Viewer instruksi pembuatan',open:'Buka file',libNeed:'Library part (LDraw complete.zip) diperlukan dulu. Unduh, atau impor salinan dari perangkatmu.',dl:'Unduh library',imp:'Impor complete.zip',lib:'Library part',impBtn:'Impor zip',settings:'Pengaturan',tutorial:'Tutorial',credits:'Credits',close:'Tutup',hlColor:'Warna highlight',hlWidth:'Tebal garis highlight',lang:'Bahasa',theme:'Tema',light:'Terang',dark:'Gelap',parts:'Part di step ini',step:'Step',
   ver:'Versi 0.2 (prototype)',c1:'Mesin 3D: three.js (lisensi MIT)',c2:'Library brick: LDraw.org (CC BY 2.0)',c3:'File desain: BrickLink Studio (.io)',c4:'Developer: isi namamu di sini',disc:'Ini viewer buatan penggemar dan tidak resmi. LEGO® adalah merek dagang LEGO Group yang tidak mendukung aplikasi ini. BrickLink Studio milik pemiliknya masing-masing.',
   toast:'Prototype: menampilkan model demo. Aplikasi Android akan membaca file .io kamu.',
   tut:['Ketuk Buka file lalu pilih desain .io dari BrickLink Studio.','Geser 1 jari untuk memutar (orbit) model.','Cubit dengan 2 jari (atau scroll) untuk zoom in/out.','Ketuk Berikutnya untuk menambah step, Sebelumnya untuk mundur.','Part baru diberi highlight dan dicantumkan di panel Part di atas tombol. Ketuk judul panel untuk menyembunyikan/menampilkan.','Ketuk Reset tampilan jika tersesat, atau Menu untuk kembali.','Atur warna, tebal highlight, bahasa, dan tema di Pengaturan.']}
@@ -179,6 +177,17 @@ function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = i
 addEventListener('resize', resize); resize(); resetView();
 
 let cur = 0;
+const HL_VS = `attribute vec3 other; attribute vec2 aux; uniform vec2 resolution; uniform float width;
+void main() {
+  vec4 pa = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 pb = projectionMatrix * modelViewMatrix * vec4(other, 1.0);
+  vec2 sa = pa.xy / pa.w * resolution * 0.5, sb = pb.xy / pb.w * resolution * 0.5;
+  vec2 d = sb - sa; float len = length(d); d = len > 0.0001 ? d / len : vec2(1.0, 0.0);
+  d *= aux.y; vec2 n = vec2(-d.y, d.x);
+  vec4 p = pa; p.xy += n * aux.x * width * 0.5 / resolution * 2.0 * p.w; p.z -= 0.0002 * p.w;
+  gl_Position = p;
+}`;
+const HL_FS = 'uniform vec3 color; void main() { gl_FragColor = vec4(color, 1.0); }';
 function buildHL(g) {
   const pos = [], v = new THREE.Vector3(), m = new THREE.Matrix4(), inv = new THREE.Matrix4();
   g.updateWorldMatrix(true, true); inv.copy(g.matrixWorld).invert();
@@ -188,11 +197,24 @@ function buildHL(g) {
     const n = idx ? idx.count : a.count;
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(a, idx ? idx.getX(i) : i).applyMatrix4(m); pos.push(v.x, v.y, v.z); }
   });
-  if (pos.length < 6) return null;
-  const geo = new THREE.LineSegmentsGeometry(); geo.setPositions(pos);
-  const mat = new THREE.LineMaterial({ color: 0xffffff, linewidth: 3 });
-  mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2;
-  const l = new THREE.LineSegments2(geo, mat); l.renderOrder = 2; l.frustumCulled = false; return l;
+  const nSeg = Math.floor(pos.length / 6); if (nSeg < 1) return null;
+  const P = new Float32Array(nSeg * 12), Q = new Float32Array(nSeg * 12), A = new Float32Array(nSeg * 8);
+  const idxArr = nSeg * 4 > 65535 ? new Uint32Array(nSeg * 6) : new Uint16Array(nSeg * 6);
+  for (let i = 0; i < nSeg; i++) {
+    const a = i * 6;
+    for (let k = 0; k < 4; k++) {
+      const isB = k >= 2, o = i * 4 + k, s0 = isB ? a + 3 : a, s1 = isB ? a : a + 3;
+      P.set([pos[s0], pos[s0 + 1], pos[s0 + 2]], o * 3); Q.set([pos[s1], pos[s1 + 1], pos[s1 + 2]], o * 3);
+      A[o * 2] = (k % 2) ? 1 : -1; A[o * 2 + 1] = isB ? -1 : 1;
+    }
+    const b = i * 4; idxArr.set([b, b + 1, b + 2, b + 1, b + 3, b + 2], i * 6);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('other', new THREE.BufferAttribute(Q, 3));
+  geo.setAttribute('aux', new THREE.BufferAttribute(A, 2)); geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  const mat = new THREE.ShaderMaterial({ vertexShader: HL_VS, fragmentShader: HL_FS, side: THREE.DoubleSide,
+    uniforms: { color: { value: new THREE.Color() }, width: { value: 3 }, resolution: { value: new THREE.Vector2(innerWidth, innerHeight) } } });
+  const l = new THREE.Mesh(geo, mat); l.renderOrder = 2; l.frustumCulled = false; return l;
 }
 function styleHighlight() {
   groups.forEach(g => {
@@ -201,7 +223,7 @@ function styleHighlight() {
     if (on && u.hlLine === undefined) { u.hlLine = buildHL(g); if (u.hlLine) g.add(u.hlLine); }
     const l = u.hlLine; if (!l) return;
     l.visible = on;
-    if (on) { l.material.color.set(cfg.hlColor); l.material.linewidth = 1 + cfg.hlWidth * 0.5; l.material.resolution.set(innerWidth, innerHeight); }
+    if (on) { const U = l.material.uniforms; U.color.value.set(cfg.hlColor); U.width.value = 1 + cfg.hlWidth * 0.5; U.resolution.value.set(innerWidth, innerHeight); }
   });
 }
 function apply(animate) {
@@ -356,25 +378,53 @@ function buildReal(model) {
 }
 const ldr = new THREE.LDrawLoader(); ldr.separateObjects = true; ldr.smoothNormals = false; ldr.setPartsLibraryPath(LD_BASE);
 ldr.manager.onProgress = (u, i, n) => { if ($('status').style.display === 'block' && $('status').className !== 'err') status('Loading parts… ' + i + '/' + n); };
+const PH_BLOCK = ['0 FILE __missing.dat','0 BFC NOCERTIFY',
+  '4 16 -20 -24 -10 20 -24 -10 20 0 -10 -20 0 -10','4 16 -20 -24 10 20 -24 10 20 0 10 -20 0 10',
+  '4 16 -20 -24 -10 -20 -24 10 -20 0 10 -20 0 -10','4 16 20 -24 -10 20 -24 10 20 0 10 20 0 -10',
+  '4 16 -20 -24 -10 20 -24 -10 20 -24 10 -20 -24 10','4 16 -20 0 -10 20 0 -10 20 0 10 -20 0 10',
+  '2 24 -20 -24 -10 20 -24 -10','2 24 20 -24 -10 20 0 -10','2 24 20 0 -10 -20 0 -10','2 24 -20 0 -10 -20 -24 -10',
+  '2 24 -20 -24 10 20 -24 10','2 24 20 -24 10 20 0 10','2 24 20 0 10 -20 0 10','2 24 -20 0 10 -20 -24 10',
+  '2 24 -20 -24 -10 -20 -24 10','2 24 20 -24 -10 20 -24 10','2 24 20 0 -10 20 0 10','2 24 -20 0 -10 -20 0 10'].join('\n');
+async function patchMissing(text) {
+  const names = new Set(), defined = new Set(), lines = text.split(/\r?\n/);
+  lines.forEach(l => { const t = l.trim();
+    if (/^0\s+FILE\s+/i.test(t)) defined.add(t.replace(/^0\s+FILE\s+/i, '').trim().toLowerCase().replace(/\\/g, '/'));
+    else if (t[0] === '1') { const p = t.split(/\s+/); if (p.length >= 15) names.add(p.slice(14).join(' ').toLowerCase().replace(/\\/g, '/')); } });
+  const list = Array.from(names).filter(n => !defined.has(n) && /\.dat$/.test(n)), missing = [];
+  await Promise.all(list.map(async n => {
+    for (const d of ['parts/', 'p/']) { try { const r = await fetch(LD_BASE + d + n); if (r.ok) return; } catch (e) {} }
+    missing.push(n);
+  }));
+  if (!missing.length) return { text, missing };
+  const set = new Set(missing);
+  let out = lines.map(l => { const t = l.trim(); if (t[0] !== '1') return l; const p = t.split(/\s+/);
+    return set.has(p.slice(14).join(' ').toLowerCase().replace(/\\/g, '/')) ? p.slice(0, 14).join(' ') + ' __missing.dat' : l; }).join('\n');
+  if (!/^\s*0\s+FILE\s/im.test(out)) out = '0 FILE main.ldr\n' + out;
+  return { text: out + '\n' + PH_BLOCK + '\n', missing };
+}
 window.loadModel = async () => {
   let timer;
   try {
     status('Reading model…');
-    const text = await (await fetch(LD_BASE + '_model.ldr?t=' + Date.now())).text();
+    let text = await (await fetch(LD_BASE + '_model.ldr?t=' + Date.now())).text();
     status('Loading materials…');
     await ldr.preloadMaterials(LD_BASE + 'LDConfig.ldr');
+    status('Checking parts…');
+    const pr = await patchMissing(text); text = pr.text;
+    const note = pr.missing.length ? pr.missing.length + ' part(s) not in library, shown as gray boxes: ' + pr.missing.slice(0, 6).join(', ') : '';
     status('Loading parts…');
     timer = setTimeout(() => status('Still loading… large models can take a minute on tablets.'), 45000);
-    const done = g => { clearTimeout(timer); try { buildReal(g); status(''); } catch (e) { status('Build error: ' + String(e.stack || e.message || e).slice(0, 400), 'err'); } };
+    const done = g => { clearTimeout(timer); try { buildReal(g); status(note); } catch (e) { status('Build error: ' + String(e.stack || e.message || e).slice(0, 400), 'err'); } };
     const fail = e => { clearTimeout(timer); status('Parse error: ' + ((e && e.message) || e), 'err'); };
     if (ldr.parse.length >= 4) ldr.parse(text, LD_BASE, done, fail); else ldr.parse(text, done, fail);
   } catch (e) { clearTimeout(timer); status('Error: ' + (e.message || e), 'err'); }
 };
 if (window.Android) { $('rotBtn').style.display = ''; $('rotBtn').onclick = () => Android.rotate(); }
-window.libMsg = m => { $('libMsg').textContent = m; };
+window.libMsg = m => { $('libMsg').textContent = m; if ($('libBox').style.display === 'none') status(m, m.indexOf('Error') === 0 ? 'err' : ''); };
 window.setLib = ready => { $('libBox').style.display = ready ? 'none' : 'flex'; $('mainBtns').style.display = ready ? 'flex' : 'none'; };
 $('bDl').onclick = () => { $('libMsg').textContent = ''; Android.downloadLib(); };
 $('bImp').onclick = () => Android.importLib();
+$('bImp2').onclick = () => { if (window.Android) Android.importLib(); };
 if (!window.Android) setLib(true);
 applyTheme(); applyLang();
 </script>

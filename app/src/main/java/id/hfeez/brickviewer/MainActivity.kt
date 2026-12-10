@@ -205,8 +205,12 @@ class MainActivity : AppCompatActivity() {
         ZipInputStream(counting.buffered()).use { zis ->
             var e = zis.nextEntry
             while (e != null) {
-                val n = e.name.removePrefix("ldraw/")
-                if (!e.isDirectory && (n.startsWith("parts/") || n.startsWith("p/") || n == "LDConfig.ldr")) {
+                val m = Regex("(?:^|/)(parts/.+|p/.+|LDConfig\\.ldr)$", RegexOption.IGNORE_CASE).find(e.name)
+                val n = m?.groupValues?.get(1)?.let {
+                    if (it.startsWith("LDConfig", true)) "LDConfig.ldr"
+                    else it.substring(0, it.indexOf('/')).lowercase() + it.substring(it.indexOf('/'))
+                } ?: ""
+                if (!e.isDirectory && n.isNotEmpty()) {
                     val out = File(ldrawDir, n)
                     if (out.canonicalPath.startsWith(root)) {
                         out.parentFile?.mkdirs()
